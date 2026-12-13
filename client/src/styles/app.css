@@ -368,11 +368,19 @@ body {
   display: inline-grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--avatar-bg, #d97706);
+  background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.35), transparent 55%),
+    var(--avatar-bg, #d97706);
   color: #ffffff;
-  border: 2px solid rgba(255, 255, 255, 0.75);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+  border: 2px solid rgba(255, 255, 255, 0.82);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.24);
   flex-shrink: 0;
+  overflow: visible;
+}
+
+.avatar-svg {
+  width: 84%;
+  height: 84%;
+  display: block;
 }
 
 .avatar-sm {
@@ -501,6 +509,349 @@ body {
   background: var(--surface-card);
   border-left: 4px solid var(--role-accent, var(--accent));
   font-size: 0.84rem;
+}
+
+/* Compact 1-row Game HUD replacing Home header in active game */
+.game-hud-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.35rem 0.65rem;
+  background: var(--surface);
+  border: 2px solid var(--border-gold);
+  border-radius: 14px;
+  box-shadow: var(--shadow-card);
+  flex-shrink: 0;
+}
+
+.hud-left,
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.hud-pill {
+  background: var(--surface-alt);
+  color: var(--ink);
+  border: 1px solid var(--border-gold);
+  border-radius: 999px;
+  padding: 0.28rem 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.hud-round {
+  cursor: default;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-color: transparent;
+}
+
+.hud-icon-btn {
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--border-gold);
+  background: var(--surface-card);
+  color: var(--ink);
+  font-size: 1rem;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.hud-icon-btn.active {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+/* Single-screen zero-scroll mobile active game mode */
+@media (max-width: 719px) {
+  .app-shell.is-in-game {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    padding: 0.4rem;
+    gap: 0.4rem;
+  }
+  .app-shell.is-in-game .main-stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .app-shell.is-in-game .active-arena-fit {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .app-shell.is-in-game .arena-main {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .app-shell.is-in-game .court-table-panel {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 0.5rem;
+    overflow-y: auto;
+  }
+  .app-shell.is-in-game .table-center-stage {
+    margin-bottom: 0.45rem;
+    flex-shrink: 0;
+  }
+  .app-shell.is-in-game .seats-grid {
+    gap: 0.4rem;
+  }
+  .app-shell.is-in-game .seat-card {
+    padding: 0.42rem 0.5rem;
+    gap: 0.22rem;
+    border-radius: 12px;
+  }
+  .app-shell.is-in-game .arena-sidebar {
+    flex-shrink: 0;
+  }
+  .app-shell.is-in-game .parchi-sticky-card {
+    order: 0;
+    position: static;
+    padding: 0.45rem 0.6rem;
+    border-radius: 14px;
+  }
+  .desktop-social-panel {
+    display: none;
+  }
+}
+
+.quick-emoji-strip {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 0.2rem;
+  margin-top: 0.35rem;
+}
+
+.rx-mini-btn {
+  min-width: 0;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid var(--border-gold);
+  background: var(--surface-card);
+  font-size: 0.95rem;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.rx-chat-pill.active {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+/* Floating Chat Drawer (zero scrolling) */
+.chat-floating-drawer {
+  position: fixed;
+  left: 0.6rem;
+  right: 0.6rem;
+  bottom: 7.5rem;
+  max-width: 420px;
+  margin: 0 auto;
+  z-index: 42;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  border-radius: 18px;
+  padding: 0.75rem;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42);
+  animation: popIn 0.2s ease-out;
+}
+
+.drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.45rem;
+}
+
+.drawer-feed {
+  margin-top: 0;
+  margin-bottom: 0.5rem;
+  padding-top: 0;
+  border-top: none;
+  max-height: 110px;
+  overflow-y: auto;
+}
+
+.floating-chat-toast {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.78rem;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.25);
+  animation: floatUp 2.6s ease-out forwards;
+}
+
+/* Flying Chits & Moving Picker Animations */
+.center-chit-pile {
+  position: relative;
+  height: 38px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 0.2rem;
+}
+
+.pile-card {
+  position: absolute;
+  font-size: 1.65rem;
+}
+
+.pile-card.p1 {
+  animation: spinPile 0.6s linear infinite;
+}
+
+.pile-card.p2 {
+  transform: rotate(15deg) translateX(8px);
+}
+
+.pile-card.p3 {
+  transform: rotate(-18deg) translateX(-8px);
+}
+
+.table-seat-node {
+  position: relative;
+  overflow: visible;
+}
+
+.incoming-chit {
+  position: absolute;
+  top: -8px;
+  right: 8px;
+  font-size: 1.45rem;
+  z-index: 6;
+  pointer-events: none;
+  animation: flyChitToSeat 0.75s cubic-bezier(0.2, 0.85, 0.25, 1) both;
+  animation-delay: calc(var(--seat-idx, 0) * 95ms);
+}
+
+.seat-card.is-catching-chit {
+  animation: catchBounce 0.45s ease-out both;
+  animation-delay: calc(var(--seat-idx, 0) * 95ms + 550ms);
+}
+
+.seat-card.is-scanning {
+  border-color: #38bdf8;
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.5);
+}
+
+.scanner-lens {
+  position: absolute;
+  top: -10px;
+  left: 8px;
+  font-size: 1.25rem;
+  animation: popIn 0.2s ease-out;
+  z-index: 6;
+}
+
+.chit-picked {
+  display: inline-block;
+  animation: popIn 0.25s ease-out;
+}
+
+.seat-mini-badges {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.round-reveals-compact {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.28rem;
+}
+
+.round-reveal-chip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--surface-alt);
+  padding: 0.25rem 0.45rem;
+  border-radius: 8px;
+  font-size: 0.74rem;
+  gap: 0.25rem;
+}
+
+.round-reveal-chip span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Compact Parchi Variant */
+.parchi-dock.is-compact .parchi-card {
+  height: 74px;
+}
+
+.parchi-dock.is-compact .parchi-face {
+  flex-direction: row;
+  gap: 0.55rem;
+  padding: 0 0.75rem;
+}
+
+.parchi-dock.is-compact .wax-seal {
+  width: 32px;
+  height: 32px;
+  font-size: 1rem;
+}
+
+.parchi-dock.is-compact .parchi-role-emoji {
+  font-size: 1.55rem;
+}
+
+.parchi-dock.is-compact .parchi-role-name {
+  font-size: 1.2rem;
+}
+
+@keyframes flyChitToSeat {
+  0% {
+    opacity: 0;
+    transform: translate(var(--from-x, 0px), var(--from-y, -60px)) scale(1.25) rotate(-45deg);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1) rotate(8deg);
+  }
+}
+
+@keyframes catchBounce {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes spinPile {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .tip-card {
@@ -858,6 +1209,7 @@ body {
 
 .court-table-panel {
   position: relative;
+  overflow: hidden;
 }
 
 .table-center-stage {

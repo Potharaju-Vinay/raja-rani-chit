@@ -89,6 +89,14 @@ test.describe('Raja Rani Police Chor Multi-Device E2E', () => {
     await expect(page.getByTestId('parchi-card')).toBeVisible();
     await page.getByTestId('parchi-card').click();
     await expect(page.getByTestId('my-role-name')).toBeVisible();
+
+    if (testInfo.project.name === 'phone-390') {
+      const fitsOneScreen = await page.evaluate(
+        () => document.documentElement.scrollHeight <= window.innerHeight + 2
+      );
+      expect(fitsOneScreen, 'mobile active game fits in one screen without scrolling').toBe(true);
+    }
+
     await assertNoLayoutIssues(page, 'arena', testInfo.project.name);
 
     const startWait = Date.now();
@@ -149,6 +157,20 @@ test.describe('Raja Rani Police Chor Multi-Device E2E', () => {
       await expect(guestPage.getByTestId('active-room-code')).toHaveText(roomCode);
       await expect(hostPage.getByText('GuestMeera')).toBeVisible();
       await expect(hostPage.getByText('2 / 5')).toBeVisible();
+
+      // Fill remaining seats with bots, start game, and verify mobile floating chat drawer works with zero scroll
+      if (testInfo.project.name === 'phone-390') {
+        await hostPage.getByTestId('fill-bots-btn').click();
+        await expect(hostPage.getByTestId('start-game-btn')).toBeEnabled();
+        await hostPage.getByTestId('start-game-btn').click();
+        await expect(guestPage.getByTestId('toggle-chat-btn')).toBeVisible();
+        await guestPage.getByTestId('toggle-chat-btn').click();
+        await expect(guestPage.getByTestId('chat-floating-drawer')).toBeVisible();
+        await guestPage.getByTestId('chat-floating-drawer').getByRole('button', { name: /Namaste/i }).click();
+        await expect(
+          hostPage.locator('.floating-chat-toast', { hasText: /Namaste everyone!/i })
+        ).toBeVisible();
+      }
     } finally {
       await hostContext.close();
       await guestContext.close();

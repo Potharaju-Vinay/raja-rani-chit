@@ -4,17 +4,24 @@ import { TranslationPack } from '../i18n/translations';
 interface ParchiChitProps {
   chit: PrivateChit | null;
   revealed: boolean;
+  compact?: boolean;
   onToggleReveal: () => void;
   t: TranslationPack;
 }
 
-export function ParchiChit({ chit, revealed, onToggleReveal, t }: ParchiChitProps) {
+export function ParchiChit({
+  chit,
+  revealed,
+  compact = false,
+  onToggleReveal,
+  t,
+}: ParchiChitProps) {
   if (!chit) return null;
   const roleDef = ROLES_CONFIG[chit.roleId];
   const roleLabel = t.roles[chit.roleId];
 
   return (
-    <section className="parchi-dock" aria-label={t.yourParchi}>
+    <section className={`parchi-dock ${compact ? 'is-compact' : ''}`} aria-label={t.yourParchi}>
       <div className="parchi-header">
         <span className="parchi-kicker">{t.yourParchi}</span>
         <button
@@ -39,7 +46,6 @@ export function ParchiChit({ chit, revealed, onToggleReveal, t }: ParchiChitProp
             <div className="wax-seal" aria-hidden="true">
               🔱
             </div>
-            <div className="parchi-fold-line" />
             <span className="parchi-prompt">{t.tapToReveal}</span>
           </div>
 

@@ -99,6 +99,7 @@ export function App() {
   const [chitRevealed, setChitRevealed] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
+  const [chatDrawerOpen, setChatDrawerOpen] = useState(false);
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState<number>(0);
   const [wrongShake, setWrongShake] = useState(false);
@@ -107,11 +108,16 @@ export function App() {
   const [lanInfo, setLanInfo] = useState<{ lanIp: string | null; port: number } | null>(null);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [sheetMinimized, setSheetMinimized] = useState(false);
+  const [scanningIdx, setScanningIdx] = useState(0);
 
   const prevPhaseRef = useRef<string | null>(null);
   const lastBeatSecRef = useRef<number>(-1);
 
   const t = TRANSLATIONS[lang];
+
+  const inActiveGame = Boolean(
+    roomState && roomState.phase !== 'LOBBY' && roomState.phase !== 'GAME_OVER'
+  );
 
   // Brief splash dismissal once mounted & connected
   useEffect(() => {
@@ -174,6 +180,15 @@ export function App() {
       setSheetMinimized(false);
     }
   }, [roomState?.phase, roomState?.currentRound]);
+
+  // Animated detective scanner moving across seats while Police hunts
+  useEffect(() => {
+    if (roomState?.phase !== 'POLICE_GUESS' || reduceMotion) return;
+    const id = window.setInterval(() => {
+      setScanningIdx((prev) => prev + 1);
+    }, 520);
+    return () => clearInterval(id);
+  }, [roomState?.phase, reduceMotion]);
 
   // Sound + shake + haptics cues on phase transitions
   useEffect(() => {
@@ -238,6 +253,7 @@ export function App() {
     setMuted(next);
     soundEngine.setMuted(next);
     if (next) setMusicOn(false);
+    else setMusicOn(soundEngine.isMusicEnabled());
   };
 
   const toggleMusic = () => {
@@ -288,7 +304,11 @@ export function App() {
 
   const lanInviteUrl = useMemo(() => {
     if (!roomState || !lanInfo?.lanIp) return null;
-    if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+    if (
+      typeof window !== 'undefined' &&
+      window.location.hostname !== 'localhost' &&
+      window.location.hostname !== '127.0.0.1'
+    ) {
       return null;
     }
     return `http://${lanInfo.lanIp}:${lanInfo.port}/?room=${roomState.roomCode}`;
@@ -329,6 +349,15 @@ export function App() {
     return roomState.players.filter((p) => p.id !== playerId && p.id !== roomState.rajaPlayerId);
   }, [roomState, isPolice, playerId]);
 
+  const scanningTargetId = useMemo(() => {
+    if (!roomState || roomState.phase !== 'POLICE_GUESS') return null;
+    const suspects = roomState.players.filter(
+      (p) => p.id !== roomState.policePlayerId && p.id !== roomState.rajaPlayerId
+    );
+    if (suspects.length === 0) return null;
+    return suspects[scanningIdx % suspects.length].id;
+  }, [roomState, scanningIdx]);
+
   const sortedStandings = useMemo(() => {
     if (!roomState) return [];
     return [...roomState.players].sort((a, b) => b.score - a.score || a.seatIndex - b.seatIndex);
@@ -337,19 +366,22 @@ export function App() {
   const spotlightActive =
     roomState?.phase === 'REVEAL_RAJA' || roomState?.phase === 'REVEAL_POLICE';
 
+  const latestChat = chatMessages.at(-1) ?? null;
+
   return (
     <div
       className={[
         'app-shell',
         `theme-${theme}`,
+        inActiveGame ? 'is-in-game' : '',
         reduceMotion ? 'reduce-motion' : '',
-        wrongShake ? 'court-shake' : '',
       ]
         .filter(Boolean)
         .join(' ')}
       data-theme={theme}
+      onPointerDown={() => soundEngine.unlockOnUserGesture()}
     >
-      {/* Brief non-blocking splash / court tips strip */}
+      {/* Brief splash tips only on home screen */}
       {showSplash && !roomState && (
         <div className="splash-strip" role="status" aria-live="polite">
           <span className="splash-icon" aria-hidden="true">
@@ -361,79 +393,153 @@ export function App() {
         </div>
       )}
 
-      <header className="top-bar">
-        <div className="brand">
-          <span className="brand-crest" aria-hidden="true">
-            👑
-          </span>
-          <div>
-            <h1 className="brand-title">{t.appTitle}</h1>
-            <p className="brand-sub">{t.appSubtitle}</p>
+      {/* Show full Home/Lobby header ONLY outside active gameplay; during active game show compact 1-row HUD */}
+      {!inActiveGame ? (
+        <header className="top-bar">
+          <div className="brand">
+            <span className="brand-crest" aria-hidden="true">
+              👑
+            </span>
+            <div>
+              <h1 className="brand-title">{t.appTitle}</h1>
+              <p className="brand-sub">{t.appSubtitle}</p>
+            </div>
           </div>
-        </div>
 
-        <div className="top-controls">
-          {installPrompt && (
+          <div className="top-controls">
+            {installPrompt && !roomState && (
+              <button
+                type="button"
+                className="pill-btn pill-accent"
+                onClick={() => void handleInstallPwa()}
+                data-testid="install-pwa-btn"
+              >
+                📲 {t.installApp}
+              </button>
+            )}
+
+            <div className="lang-switch" role="group" aria-label="Language">
+              {(['en', 'te', 'hi'] as SupportedLanguage[]).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  className={`pill-btn ${lang === code ? 'active' : ''}`}
+                  onClick={() => {
+                    soundEngine.playButtonTap();
+                    setLang(code);
+                  }}
+                >
+                  {code === 'en' ? 'EN' : code === 'te' ? 'తెలుగు' : 'हिन्दी'}
+                </button>
+              ))}
+            </div>
+
             <button
               type="button"
-              className="pill-btn pill-accent"
-              onClick={() => void handleInstallPwa()}
-              data-testid="install-pwa-btn"
+              className={`pill-btn ${musicOn ? 'active' : ''}`}
+              onClick={toggleMusic}
+              title={musicOn ? t.musicOn : t.musicOff}
             >
-              📲 {t.installApp}
+              🎵
             </button>
-          )}
 
-          <div className="lang-switch" role="group" aria-label="Language">
-            {(['en', 'te', 'hi'] as SupportedLanguage[]).map((code) => (
+            <button
+              type="button"
+              className="pill-btn"
+              onClick={() => {
+                soundEngine.playButtonTap();
+                setShowGuideModal(true);
+              }}
+              aria-label={t.howToPlay}
+              title={t.howToPlay}
+              data-testid="open-guide-btn"
+            >
+              ❓ {t.howToPlayTab}
+            </button>
+
+            <button
+              type="button"
+              className="pill-btn"
+              onClick={toggleMute}
+              aria-label={muted ? t.unmuteSound : t.muteSound}
+              title={muted ? t.unmuteSound : t.muteSound}
+            >
+              {muted ? '🔇' : '🔊'}
+            </button>
+          </div>
+        </header>
+      ) : (
+        roomState && (
+          <header className="game-hud-bar">
+            <div className="hud-left">
+              <span className="hud-pill hud-round" data-testid="round-indicator">
+                {t.roundLabel} {roomState.currentRound}/{roomState.totalRounds}
+              </span>
               <button
-                key={code}
                 type="button"
-                className={`pill-btn ${lang === code ? 'active' : ''}`}
+                className="hud-pill hud-code-btn"
+                onClick={() => setShowQrModal(true)}
+                data-testid="active-room-code"
+                title={t.shareInvite}
+              >
+                {roomState.roomCode} 📱
+              </button>
+            </div>
+            <div className="hud-actions">
+              <button
+                type="button"
+                className={`hud-icon-btn ${chatDrawerOpen ? 'active' : ''}`}
                 onClick={() => {
                   soundEngine.playButtonTap();
-                  setLang(code);
+                  setChatDrawerOpen((v) => !v);
                 }}
+                aria-label={t.quickChat}
+                data-testid="toggle-chat-btn"
               >
-                {code === 'en' ? 'EN' : code === 'te' ? 'తెలుగు' : 'हिन्दी'}
+                💬
               </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            className={`pill-btn ${musicOn ? 'active' : ''}`}
-            onClick={toggleMusic}
-            title={musicOn ? t.musicOn : t.musicOff}
-          >
-            🎵
-          </button>
-
-          <button
-            type="button"
-            className="pill-btn"
-            onClick={() => {
-              soundEngine.playButtonTap();
-              setShowGuideModal(true);
-            }}
-            aria-label={t.howToPlay}
-            title={t.howToPlay}
-            data-testid="open-guide-btn"
-          >
-            ❓ {t.howToPlayTab}
-          </button>
-
-          <button
-            type="button"
-            className="pill-btn"
-            onClick={toggleMute}
-            aria-label={muted ? t.unmuteSound : t.muteSound}
-            title={muted ? t.unmuteSound : t.muteSound}
-          >
-            {muted ? '🔇' : '🔊'}
-          </button>
-        </div>
-      </header>
+              <button
+                type="button"
+                className="hud-icon-btn"
+                onClick={() => {
+                  soundEngine.playButtonTap();
+                  setShowGuideModal(true);
+                }}
+                aria-label={t.howToPlay}
+                data-testid="open-guide-btn"
+              >
+                ❓
+              </button>
+              <button
+                type="button"
+                className={`hud-icon-btn ${musicOn ? 'active' : ''}`}
+                onClick={toggleMusic}
+                aria-label={musicOn ? t.musicOn : t.musicOff}
+              >
+                🎵
+              </button>
+              <button
+                type="button"
+                className="hud-icon-btn"
+                onClick={toggleMute}
+                aria-label={muted ? t.unmuteSound : t.muteSound}
+              >
+                {muted ? '🔇' : '🔊'}
+              </button>
+              <button
+                type="button"
+                className="hud-icon-btn hud-leave-btn"
+                onClick={() => void leaveRoom()}
+                aria-label={t.leaveRoom}
+                title={t.leaveRoom}
+                data-testid="leave-room-btn"
+              >
+                🚪
+              </button>
+            </div>
+          </header>
+        )
+      )}
 
       {!connected && (
         <div className="banner banner-warn" role="status">
@@ -788,20 +894,14 @@ export function App() {
               t={t}
             />
           </Suspense>
-        ) : (
+        ) : roomState.phase === 'LOBBY' ? (
           <div className="game-layout">
-            {/* Room Top Strip */}
             <section className="royal-panel room-strip">
               <div className="room-meta">
                 <div className="room-code-pill">
                   <span>{t.roomCode}:</span>
                   <strong data-testid="active-room-code">{roomState.roomCode}</strong>
                 </div>
-                {roomState.currentRound > 0 && (
-                  <div className="round-pill" data-testid="round-indicator">
-                    {t.roundLabel} {roomState.currentRound} / {roomState.totalRounds}
-                  </div>
-                )}
                 {lanInviteUrl && (
                   <span className="lan-badge" title={lanInviteUrl}>
                     📶 {lanInfo?.lanIp}:{lanInfo?.port}
@@ -831,395 +931,473 @@ export function App() {
               </div>
             </section>
 
-            {/* Lobby View */}
-            {roomState.phase === 'LOBBY' ? (
-              <section className="royal-panel lobby-panel">
-                <div className="lobby-head">
-                  <h2>{t.lobbyTitle}</h2>
-                  <span className="seat-counter">
-                    {roomState.players.length} / {roomState.maxPlayers} {t.playersCount}
-                  </span>
+            <section className="royal-panel lobby-panel">
+              <div className="lobby-head">
+                <h2>{t.lobbyTitle}</h2>
+                <span className="seat-counter">
+                  {roomState.players.length} / {roomState.maxPlayers} {t.playersCount}
+                </span>
+              </div>
+
+              <div className="seats-grid lobby-seats-grid">
+                {Array.from({ length: roomState.maxPlayers }).map((_, idx) => {
+                  const p = roomState.players[idx];
+                  if (!p) {
+                    return (
+                      <div key={`empty-${idx}`} className="seat-card is-empty">
+                        <span className="seat-num">#{idx + 1}</span>
+                        <span className="muted-text">...</span>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div key={p.id} className={`seat-card ${p.id === playerId ? 'is-me' : ''}`}>
+                      <div className="seat-title-row">
+                        <div className="seat-identity">
+                          <AvatarBadge avatarId={p.avatarId} color={p.avatarColor} size="sm" />
+                          <strong>{p.name}</strong>
+                        </div>
+                        <div className="badge-group">
+                          {p.id === playerId && <span className="badge badge-you">{t.youBadge}</span>}
+                          {p.isHost && <span className="badge badge-host">{t.hostBadge}</span>}
+                          {p.isBot && <span className="badge badge-bot">{t.botBadge}</span>}
+                        </div>
+                      </div>
+                      <span className="seat-sub">Seat #{idx + 1}</span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="lobby-footer">
+                {isHost ? (
+                  <div className="lobby-host-btns">
+                    {roomState.players.length < roomState.maxPlayers && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-arcade"
+                        onClick={() => void fillBots()}
+                        data-testid="fill-bots-btn"
+                      >
+                        🤖 {t.fillBots}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-lg btn-arcade"
+                      disabled={roomState.players.length < roomState.maxPlayers}
+                      onClick={() => void startGame()}
+                      data-testid="start-game-btn"
+                    >
+                      🎴 {t.startGame}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="muted-text">
+                    {roomState.players.length < roomState.maxPlayers
+                      ? t.waitingForPlayers
+                      : t.waitingForHost}
+                  </p>
+                )}
+              </div>
+            </section>
+          </div>
+        ) : (
+          /* Single-Screen Active Game Arena (Zero-scroll on mobile & desktop) */
+          <div className="arena-columns active-arena-fit">
+            <div className="arena-main">
+              <section
+                className={`royal-panel court-table-panel ${spotlightActive ? 'has-spotlight-veil' : ''} ${wrongShake ? 'court-shake' : ''}`}
+                onKeyDown={handleCourtKeyDown}
+              >
+                {/* Floating Emoji Reactions + Latest Chat Bubble */}
+                <div className="floating-reactions" aria-live="polite">
+                  {reactions.map((rx) => (
+                    <span key={rx.id} className="floating-rx">
+                      {rx.emoji} <small>{rx.playerName}</small>
+                    </span>
+                  ))}
+                  {latestChat && !chatDrawerOpen && (
+                    <span key={latestChat.id} className="floating-chat-toast">
+                      💬 <strong>{latestChat.playerName}:</strong> {t.chat[latestChat.phraseId]}
+                    </span>
+                  )}
                 </div>
 
-                <div className="seats-grid lobby-seats-grid">
-                  {Array.from({ length: roomState.maxPlayers }).map((_, idx) => {
-                    const p = roomState.players[idx];
-                    if (!p) {
-                      return (
-                        <div key={`empty-${idx}`} className="seat-card is-empty">
-                          <span className="seat-num">#{idx + 1}</span>
-                          <span className="muted-text">...</span>
+                {/* Center Stage Banner */}
+                <div className={`table-center-stage phase-${roomState.phase.toLowerCase()}`}>
+                  {roomState.phase === 'SHUFFLING' && (
+                    <div className="shuffle-stage">
+                      <div className="center-chit-pile" aria-hidden="true">
+                        <span className="pile-card p1">📜</span>
+                        <span className="pile-card p2">📜</span>
+                        <span className="pile-card p3">📜</span>
+                      </div>
+                      <h2>{t.shufflingTitle}</h2>
+                    </div>
+                  )}
+
+                  {roomState.phase === 'REVEAL_RAJA' && (
+                    <div className="dramatic-reveal spotlight-reveal">
+                      <span className="reveal-big-emoji" aria-hidden="true">
+                        👑
+                      </span>
+                      <h2>{t.rajaAnnounced}</h2>
+                      <p className="reveal-highlight">
+                        {roomState.players.find((p) => p.id === roomState.rajaPlayerId)?.name}
+                      </p>
+                    </div>
+                  )}
+
+                  {roomState.phase === 'REVEAL_POLICE' && (
+                    <div className="dramatic-reveal spotlight-reveal">
+                      <span className="reveal-big-emoji" aria-hidden="true">
+                        🛡️
+                      </span>
+                      <h2>{t.policeAnnounced}</h2>
+                      <p className="reveal-highlight">
+                        {roomState.players.find((p) => p.id === roomState.policePlayerId)?.name}
+                      </p>
+                    </div>
+                  )}
+
+                  {roomState.phase === 'POLICE_GUESS' && (
+                    <div className="hunt-stage">
+                      <div className="hunt-head">
+                        <div>
+                          <h2>{t.policeHuntTitle}</h2>
+                          <p>{isPolice ? t.policeYouPick : t.waitingPolicePick}</p>
                         </div>
-                      );
-                    }
+                        <CountdownRing
+                          secondsLeft={secondsLeft}
+                          totalSeconds={roomState.guessDurationSeconds}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {roomState.phase === 'SUSPENSE' && (
+                    <div className="dramatic-reveal suspense-pulse">
+                      <span className="reveal-big-emoji" aria-hidden="true">
+                        🥁
+                      </span>
+                      <h2>{t.suspenseTitle}</h2>
+                      <p>{t.suspenseDesc}</p>
+                    </div>
+                  )}
+
+                  {roomState.phase === 'ROUND_RESULT' && roomState.lastRoundResult && (
+                    <div className="result-banner" data-testid="round-result-banner">
+                      <div className="verdict-row">
+                        <span className="reveal-big-emoji" aria-hidden="true">
+                          {roomState.lastRoundResult.policeCorrect ? '🚔' : '🎭'}
+                        </span>
+                        <div>
+                          <h2>
+                            {roomState.lastRoundResult.policeCorrect
+                              ? t.chorCaught
+                              : t.chorEscaped}
+                          </h2>
+                          {roomState.lastRoundResult.timedOut && (
+                            <p className="muted-text">{t.timedOutNote}</p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="mvp-badge">
+                        <span>🌟 {t.roundMvp}: </span>
+                        <strong>
+                          {
+                            roomState.players.find(
+                              (p) => p.id === roomState.lastRoundResult!.mvpPlayerId
+                            )?.name
+                          }
+                        </strong>
+                      </div>
+
+                      {/* Compact 2-col role summary so it fits without scrolling */}
+                      <div className="round-reveals-compact">
+                        {roomState.lastRoundResult.reveals.map((item) => {
+                          const roleDef = ROLES_CONFIG[item.roleId];
+                          return (
+                            <div key={item.playerId} className="round-reveal-chip">
+                              <span>
+                                {roleDef.emoji} {item.playerName}
+                              </span>
+                              <span className="delta-pts">+{item.roundPoints}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {isHost && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm btn-arcade"
+                          onClick={() => void nextRound()}
+                          data-testid="next-round-btn"
+                        >
+                          {roomState.currentRound < roomState.totalRounds
+                            ? t.nextRound
+                            : t.viewFinalPodium}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Seats Grid / Radial Round Table */}
+                <div
+                  className="seats-grid table-seats-ring"
+                  style={{ '--player-count': roomState.players.length } as React.CSSProperties}
+                >
+                  {roomState.players.map((p, idx) => {
+                    const isSelf = p.id === playerId;
+                    const isRaja = p.id === roomState.rajaPlayerId;
+                    const isSeatPolice = p.id === roomState.policePlayerId;
+                    const isAccused = p.id === roomState.policeGuessTargetId;
+                    const isScanning =
+                      roomState.phase === 'POLICE_GUESS' && scanningTargetId === p.id;
+                    const canAccuse =
+                      roomState.phase === 'POLICE_GUESS' && isPolice && !isSelf && !isRaja;
+
+                    const revealedDef = p.revealedRole ? ROLES_CONFIG[p.revealedRole] : null;
+                    const angleDeg = (360 / Math.max(1, roomState.players.length)) * idx - 90;
+                    const angleRad = (angleDeg * Math.PI) / 180;
+                    const fromX = `${Math.round(-Math.cos(angleRad) * 140)}px`;
+                    const fromY = `${Math.round(-Math.sin(angleRad) * 120)}px`;
+
                     return (
-                      <div key={p.id} className={`seat-card ${p.id === playerId ? 'is-me' : ''}`}>
+                      <div
+                        key={p.id}
+                        className={[
+                          'seat-card',
+                          'table-seat-node',
+                          isSelf ? 'is-me' : '',
+                          isRaja ? 'is-raja' : '',
+                          isSeatPolice ? 'is-police' : '',
+                          isAccused ? 'is-accused' : '',
+                          isScanning ? 'is-scanning' : '',
+                          roomState.phase === 'SHUFFLING' ? 'is-catching-chit' : '',
+                          canAccuse ? 'can-accuse' : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
+                        style={
+                          {
+                            '--seat-angle': `${angleDeg}deg`,
+                            '--seat-idx': idx,
+                            '--from-x': fromX,
+                            '--from-y': fromY,
+                          } as React.CSSProperties
+                        }
+                        data-testid={`seat-${p.id}`}
+                      >
+                        {/* Flying chit landing animation during SHUFFLING */}
+                        {roomState.phase === 'SHUFFLING' && (
+                          <span className="incoming-chit" aria-hidden="true">
+                            📜
+                          </span>
+                        )}
+
+                        {/* Moving Detective Scanner */}
+                        {isScanning && (
+                          <span className="scanner-lens" aria-hidden="true">
+                            🔍
+                          </span>
+                        )}
+
                         <div className="seat-title-row">
                           <div className="seat-identity">
                             <AvatarBadge avatarId={p.avatarId} color={p.avatarColor} size="sm" />
                             <strong>{p.name}</strong>
                           </div>
-                          <div className="badge-group">
-                            {p.id === playerId && <span className="badge badge-you">{t.youBadge}</span>}
-                            {p.isHost && <span className="badge badge-host">{t.hostBadge}</span>}
-                            {p.isBot && <span className="badge badge-bot">{t.botBadge}</span>}
-                          </div>
+                          <span className="seat-score">
+                            <AnimatedCounter value={p.score} reduceMotion={reduceMotion} />
+                          </span>
                         </div>
-                        <span className="seat-sub">Seat #{idx + 1}</span>
+
+                        <div className="seat-role-slot">
+                          {revealedDef ? (
+                            <span
+                              className="revealed-role-tag"
+                              style={{ '--role-accent': revealedDef.accentColor } as React.CSSProperties}
+                            >
+                              {revealedDef.emoji} {t.roles[revealedDef.id]}
+                            </span>
+                          ) : (
+                            <span
+                              className={`secret-chit-tag ${
+                                roomState.phase !== 'SHUFFLING' ? 'chit-picked' : ''
+                              }`}
+                            >
+                              {roomState.phase === 'SHUFFLING' ? '✋ ...' : '📜 ?'}
+                            </span>
+                          )}
+
+                          <div className="seat-mini-badges">
+                            {isSelf && <span className="badge badge-you">{t.youBadge}</span>}
+                            {!p.connected && (
+                              <span className="badge badge-offline">{t.offlineBadge}</span>
+                            )}
+                          </div>
+
+                          {canAccuse && (
+                            <button
+                              type="button"
+                              data-court-focusable="true"
+                              className="btn btn-accuse btn-xs desktop-only-accuse"
+                              onClick={() => void submitPoliceGuess(p.id)}
+                              data-testid={`accuse-btn-${p.id}`}
+                            >
+                              🎯 {t.arrestBtn}
+                            </button>
+                          )}
+                        </div>
                       </div>
                     );
                   })}
                 </div>
-
-                <div className="lobby-footer">
-                  {isHost ? (
-                    <div className="lobby-host-btns">
-                      {roomState.players.length < roomState.maxPlayers && (
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-arcade"
-                          onClick={() => void fillBots()}
-                          data-testid="fill-bots-btn"
-                        >
-                          🤖 {t.fillBots}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-lg btn-arcade"
-                        disabled={roomState.players.length < roomState.maxPlayers}
-                        onClick={() => void startGame()}
-                        data-testid="start-game-btn"
-                      >
-                        🎴 {t.startGame}
-                      </button>
-                    </div>
-                  ) : (
-                    <p className="muted-text">
-                      {roomState.players.length < roomState.maxPlayers
-                        ? t.waitingForPlayers
-                        : t.waitingForHost}
-                    </p>
-                  )}
-                </div>
               </section>
-            ) : (
-              /* Active Round Arena: Adaptive Phone / Tablet / Desktop Royal Court Table */
-              <div className="arena-columns">
-                <div className="arena-main">
-                  {/* Royal Court Table Stage + Seats */}
-                  <section
-                    className={`royal-panel court-table-panel ${spotlightActive ? 'has-spotlight-veil' : ''}`}
-                    onKeyDown={handleCourtKeyDown}
-                  >
-                    {/* Floating emoji reactions across screen */}
-                    <div className="floating-reactions" aria-live="polite">
-                      {reactions.map((rx) => (
-                        <span key={rx.id} className="floating-rx">
-                          {rx.emoji} <small>{rx.playerName}</small>
-                        </span>
-                      ))}
-                    </div>
+            </div>
 
-                    {/* Center Stage Banner */}
-                    <div className={`table-center-stage phase-${roomState.phase.toLowerCase()}`}>
-                      {roomState.phase === 'SHUFFLING' && (
-                        <div className="shuffle-stage">
-                          <h2>{t.shufflingTitle}</h2>
-                          <p>{t.shufflingDesc}</p>
-                          <div className="tossed-chits-floor" aria-hidden="true">
-                            {roomState.players.map((p, i) => (
-                              <span
-                                key={p.id}
-                                className="floor-chit"
-                                style={
-                                  {
-                                    '--i': i,
-                                    '--total': roomState.players.length,
-                                  } as React.CSSProperties
-                                }
-                              >
-                                📜
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {roomState.phase === 'REVEAL_RAJA' && (
-                        <div className="dramatic-reveal spotlight-reveal">
-                          <span className="reveal-big-emoji" aria-hidden="true">
-                            👑
-                          </span>
-                          <h2>{t.rajaAnnounced}</h2>
-                          <p className="reveal-highlight">
-                            {roomState.players.find((p) => p.id === roomState.rajaPlayerId)?.name}
-                          </p>
-                        </div>
-                      )}
-
-                      {roomState.phase === 'REVEAL_POLICE' && (
-                        <div className="dramatic-reveal spotlight-reveal">
-                          <span className="reveal-big-emoji" aria-hidden="true">
-                            🛡️
-                          </span>
-                          <h2>{t.policeAnnounced}</h2>
-                          <p className="reveal-highlight">
-                            {roomState.players.find((p) => p.id === roomState.policePlayerId)?.name}
-                          </p>
-                        </div>
-                      )}
-
-                      {roomState.phase === 'POLICE_GUESS' && (
-                        <div className="hunt-stage">
-                          <div className="hunt-head">
-                            <div>
-                              <h2>{t.policeHuntTitle}</h2>
-                              <p>{isPolice ? t.policeYouPick : t.waitingPolicePick}</p>
-                            </div>
-                            <CountdownRing
-                              secondsLeft={secondsLeft}
-                              totalSeconds={roomState.guessDurationSeconds}
-                            />
-                          </div>
-                        </div>
-                      )}
-
-                      {roomState.phase === 'SUSPENSE' && (
-                        <div className="dramatic-reveal suspense-pulse">
-                          <span className="reveal-big-emoji" aria-hidden="true">
-                            🥁
-                          </span>
-                          <h2>{t.suspenseTitle}</h2>
-                          <p>{t.suspenseDesc}</p>
-                        </div>
-                      )}
-
-                      {roomState.phase === 'ROUND_RESULT' && roomState.lastRoundResult && (
-                        <div className="result-banner" data-testid="round-result-banner">
-                          <div className="verdict-row">
-                            <span className="reveal-big-emoji" aria-hidden="true">
-                              {roomState.lastRoundResult.policeCorrect ? '🚔' : '🎭'}
-                            </span>
-                            <div>
-                              <h2>
-                                {roomState.lastRoundResult.policeCorrect
-                                  ? t.chorCaught
-                                  : t.chorEscaped}
-                              </h2>
-                              {roomState.lastRoundResult.timedOut && (
-                                <p className="muted-text">{t.timedOutNote}</p>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="mvp-badge">
-                            <span>🌟 {t.roundMvp}: </span>
-                            <strong>
-                              {
-                                roomState.players.find(
-                                  (p) => p.id === roomState.lastRoundResult!.mvpPlayerId
-                                )?.name
-                              }
-                            </strong>
-                            <span>
-                              {' '}
-                              (
-                              {roomState.lastRoundResult.mvpReason === 'CLUTCH_CATCH'
-                                ? t.clutchCatch
-                                : t.greatEscape}
-                              )
-                            </span>
-                          </div>
-
-                          <div className="round-reveals-list">
-                            {roomState.lastRoundResult.reveals.map((item) => {
-                              const roleDef = ROLES_CONFIG[item.roleId];
-                              return (
-                                <div key={item.playerId} className="round-reveal-row">
-                                  <span>
-                                    {roleDef.emoji} <strong>{item.playerName}</strong> —{' '}
-                                    {t.roles[item.roleId]}
-                                  </span>
-                                  <span className="delta-pts">+{item.roundPoints}</span>
-                                </div>
-                              );
-                            })}
-                          </div>
-
-                          {isHost && (
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-arcade"
-                              onClick={() => void nextRound()}
-                              data-testid="next-round-btn"
-                            >
-                              {roomState.currentRound < roomState.totalRounds
-                                ? t.nextRound
-                                : t.viewFinalPodium}
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Seats Grid (2-col on mobile portrait; radial round-table on desktop) */}
-                    <div
-                      className="seats-grid table-seats-ring"
-                      style={{ '--player-count': roomState.players.length } as React.CSSProperties}
+            {/* Right / Bottom Dock: Secret Parchi + 1-row Emojis + Floating Chat Trigger */}
+            <aside className="arena-sidebar">
+              <div className="royal-panel parchi-sticky-card">
+                <ParchiChit
+                  chit={privateChit}
+                  revealed={chitRevealed}
+                  compact
+                  onToggleReveal={handleToggleChit}
+                  t={t}
+                />
+                {/* 1-row quick emoji bar right inside the bottom dock on mobile (no scroll needed!) */}
+                <div className="quick-emoji-strip">
+                  {ALLOWED_REACTIONS.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      className="rx-mini-btn"
+                      onClick={() => {
+                        soundEngine.playButtonTap();
+                        void sendReaction(emoji);
+                      }}
+                      aria-label={`React ${emoji}`}
                     >
-                      {roomState.players.map((p, idx) => {
-                        const isSelf = p.id === playerId;
-                        const isRaja = p.id === roomState.rajaPlayerId;
-                        const isSeatPolice = p.id === roomState.policePlayerId;
-                        const isAccused = p.id === roomState.policeGuessTargetId;
-                        const canAccuse =
-                          roomState.phase === 'POLICE_GUESS' && isPolice && !isSelf && !isRaja;
+                      {emoji}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className={`rx-mini-btn rx-chat-pill ${chatDrawerOpen ? 'active' : ''}`}
+                    onClick={() => {
+                      soundEngine.playButtonTap();
+                      setChatDrawerOpen((v) => !v);
+                    }}
+                    aria-label={t.quickChat}
+                  >
+                    💬
+                  </button>
+                </div>
+              </div>
 
-                        const revealedDef = p.revealedRole ? ROLES_CONFIG[p.revealedRole] : null;
-                        const angleDeg = (360 / Math.max(1, roomState.players.length)) * idx - 90;
-
-                        return (
-                          <div
-                            key={p.id}
-                            className={[
-                              'seat-card',
-                              'table-seat-node',
-                              isSelf ? 'is-me' : '',
-                              isRaja ? 'is-raja' : '',
-                              isSeatPolice ? 'is-police' : '',
-                              isAccused ? 'is-accused' : '',
-                              canAccuse ? 'can-accuse' : '',
-                            ]
-                              .filter(Boolean)
-                              .join(' ')}
-                            style={{ '--seat-angle': `${angleDeg}deg` } as React.CSSProperties}
-                            data-testid={`seat-${p.id}`}
-                          >
-                            <div className="seat-title-row">
-                              <div className="seat-identity">
-                                <AvatarBadge avatarId={p.avatarId} color={p.avatarColor} size="sm" />
-                                <strong>{p.name}</strong>
-                              </div>
-                              <span className="seat-score">
-                                <AnimatedCounter value={p.score} reduceMotion={reduceMotion} />{' '}
-                                {t.pointsSuffix}
-                              </span>
-                            </div>
-
-                            <div className="badge-group">
-                              {isSelf && <span className="badge badge-you">{t.youBadge}</span>}
-                              {p.isHost && <span className="badge badge-host">{t.hostBadge}</span>}
-                              {p.isBot && <span className="badge badge-bot">{t.botBadge}</span>}
-                              {!p.connected && (
-                                <span className="badge badge-offline">{t.offlineBadge}</span>
-                              )}
-                            </div>
-
-                            <div className="seat-role-slot">
-                              {revealedDef ? (
-                                <span
-                                  className="revealed-role-tag"
-                                  style={{ '--role-accent': revealedDef.accentColor } as React.CSSProperties}
-                                >
-                                  {revealedDef.emoji} {t.roles[revealedDef.id]}
-                                </span>
-                              ) : (
-                                <span className="secret-chit-tag">📜 ?</span>
-                              )}
-
-                              {canAccuse && (
-                                <button
-                                  type="button"
-                                  data-court-focusable="true"
-                                  className="btn btn-accuse btn-sm desktop-only-accuse"
-                                  onClick={() => void submitPoliceGuess(p.id)}
-                                  data-testid={`accuse-btn-${p.id}`}
-                                >
-                                  🎯 {t.arrestBtn}
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
+              {/* Desktop & Tablet Side Leaderboard */}
+              <div className="royal-panel sidebar-leaderboard">
+                <h3>{t.leaderboard}</h3>
+                <div className="mini-standings">
+                  {sortedStandings.map((p, idx) => (
+                    <div key={p.id} className="mini-standing-row">
+                      <span>#{idx + 1}</span>
+                      <span className="mini-standing-name">
+                        <AvatarBadge avatarId={p.avatarId} color={p.avatarColor} size="sm" />
+                        <span>{p.name}</span>
+                      </span>
+                      <strong>{p.score}</strong>
                     </div>
-                  </section>
+                  ))}
+                </div>
+              </div>
+
+              {/* Desktop inline Quick Chat */}
+              <div className="royal-panel social-panel desktop-social-panel">
+                <h3>{t.quickChat}</h3>
+                <div className="preset-phrases">
+                  {PRESET_CHAT_PHRASES.map((phrase) => (
+                    <button
+                      key={phrase.id}
+                      type="button"
+                      className="phrase-btn"
+                      onClick={() => {
+                        soundEngine.playButtonTap();
+                        void sendPresetChat(phrase.id);
+                      }}
+                    >
+                      {t.chat[phrase.id]}
+                    </button>
+                  ))}
                 </div>
 
-                {/* Right / Bottom Dock: Secret Parchi + Live Leaderboard + Social */}
-                <aside className="arena-sidebar">
-                  <div className="royal-panel parchi-sticky-card">
-                    <ParchiChit
-                      chit={privateChit}
-                      revealed={chitRevealed}
-                      onToggleReveal={handleToggleChit}
-                      t={t}
-                    />
-                  </div>
-
-                  {/* Desktop & Tablet Side Leaderboard */}
-                  <div className="royal-panel sidebar-leaderboard">
-                    <h3>{t.leaderboard}</h3>
-                    <div className="mini-standings">
-                      {sortedStandings.map((p, idx) => (
-                        <div key={p.id} className="mini-standing-row">
-                          <span>#{idx + 1}</span>
-                          <span className="mini-standing-name">
-                            <AvatarBadge avatarId={p.avatarId} color={p.avatarColor} size="sm" />
-                            <span>{p.name}</span>
-                          </span>
-                          <strong>{p.score}</strong>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="royal-panel social-panel">
-                    <h3>{t.quickChat}</h3>
-                    <div className="reaction-bar">
-                      {ALLOWED_REACTIONS.map((emoji) => (
-                        <button
-                          key={emoji}
-                          type="button"
-                          className="rx-btn"
-                          onClick={() => void sendReaction(emoji)}
-                          aria-label={`React ${emoji}`}
-                        >
-                          {emoji}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="preset-phrases">
-                      {PRESET_CHAT_PHRASES.map((phrase) => (
-                        <button
-                          key={phrase.id}
-                          type="button"
-                          className="phrase-btn"
-                          onClick={() => void sendPresetChat(phrase.id)}
-                        >
-                          {t.chat[phrase.id]}
-                        </button>
-                      ))}
-                    </div>
-
-                    {chatMessages.length > 0 && (
-                      <div className="chat-feed" aria-live="polite">
-                        {chatMessages.slice(-4).map((m) => (
-                          <div key={m.id} className="chat-line">
-                            <strong>{m.playerName}:</strong> <span>{t.chat[m.phraseId]}</span>
-                          </div>
-                        ))}
+                {chatMessages.length > 0 && (
+                  <div className="chat-feed" aria-live="polite">
+                    {chatMessages.slice(-4).map((m) => (
+                      <div key={m.id} className="chat-line">
+                        <strong>{m.playerName}:</strong> <span>{t.chat[m.phraseId]}</span>
                       </div>
-                    )}
+                    ))}
                   </div>
-                </aside>
+                )}
               </div>
-            )}
+            </aside>
           </div>
         )}
       </main>
+
+      {/* Floating Chat Overlay Drawer (Zero scrolling needed!) */}
+      {inActiveGame && chatDrawerOpen && (
+        <div
+          className="chat-floating-drawer"
+          role="dialog"
+          aria-label={t.quickChat}
+          data-testid="chat-floating-drawer"
+        >
+          <div className="drawer-head">
+            <strong>💬 {t.quickChat}</strong>
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs"
+              onClick={() => setChatDrawerOpen(false)}
+              aria-label="Close chat"
+            >
+              ✕
+            </button>
+          </div>
+          {chatMessages.length > 0 && (
+            <div className="chat-feed drawer-feed" aria-live="polite">
+              {chatMessages.slice(-4).map((m) => (
+                <div key={m.id} className="chat-line">
+                  <strong>{m.playerName}:</strong> <span>{t.chat[m.phraseId]}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="preset-phrases">
+            {PRESET_CHAT_PHRASES.map((phrase) => (
+              <button
+                key={phrase.id}
+                type="button"
+                className="phrase-btn"
+                onClick={() => {
+                  soundEngine.playButtonTap();
+                  void sendPresetChat(phrase.id);
+                  setChatDrawerOpen(false);
+                }}
+              >
+                {t.chat[phrase.id]}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Mobile Portrait Bottom Sheet for Police Suspect Selection */}
       {eligibleSuspects.length > 0 && (
@@ -1230,7 +1408,9 @@ export function App() {
           data-testid="guess-bottom-sheet"
         >
           <div className="sheet-header">
-            <span>🎯 {t.guessSheetTitle} ({secondsLeft}s)</span>
+            <span>
+              🎯 {t.guessSheetTitle} ({secondsLeft}s)
+            </span>
             <button
               type="button"
               className="btn btn-ghost btn-xs"
@@ -1258,6 +1438,7 @@ export function App() {
         </div>
       )}
 
+      {/* Always-accessible Beginner Guide Modal */}
       {showGuideModal && (
         <div
           className="modal-backdrop"
