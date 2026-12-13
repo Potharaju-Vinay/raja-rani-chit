@@ -15,10 +15,11 @@ import {
 import { soundEngine } from './audio/soundEngine';
 import { AnimatedCounter } from './components/AnimatedCounter';
 import { AvatarBadge } from './components/AvatarBadge';
+import { ChorSpotlightCard } from './components/ChorSpotlightCard';
 import { CountdownRing } from './components/CountdownRing';
 import { ParchiChit } from './components/ParchiChit';
 import { useSocketGame } from './hooks/useSocketGame';
-import { TRANSLATIONS } from './i18n/translations';
+import { ALL_ROLE_TRANSLATIONS, TRANSLATIONS } from './i18n/translations';
 
 const QrShareModal = lazy(() => import('./components/QrShareModal'));
 const PodiumCelebration = lazy(() => import('./components/PodiumCelebration'));
@@ -49,6 +50,8 @@ export function App() {
     nextRound,
     playAgain,
     sendPresetChat,
+    sendTypedChat,
+    toggleTypedChat,
     sendReaction,
     leaveRoom,
   } = useSocketGame();
@@ -78,9 +81,11 @@ export function App() {
     return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   });
 
+  const [audioStarted, setAudioStarted] = useState<boolean>(() => soundEngine.isUnlocked());
   const [muted, setMuted] = useState<boolean>(() => soundEngine.isMuted());
   const [musicOn, setMusicOn] = useState<boolean>(() => soundEngine.isMusicEnabled());
-  const [volume, setVolume] = useState<number>(() => soundEngine.getVolume());
+  const [musicVolume, setMusicVolume] = useState<number>(() => soundEngine.getMusicVolume());
+  const [effectsVolume, setEffectsVolume] = useState<number>(() => soundEngine.getEffectsVolume());
   const [hapticsOn, setHapticsOn] = useState<boolean>(() => soundEngine.isHapticsEnabled());
 
   const initialQueryRoom = useMemo(() => {
@@ -90,7 +95,7 @@ export function App() {
 
   const [homeTab, setHomeTab] = useState<HomeTab>(initialQueryRoom ? 'join' : 'create');
   const [playerName, setPlayerName] = useState('');
-  const [avatarId, setAvatarId] = useState<AvatarId>('crown');
+  const [avatarId, setAvatarId] = useState<AvatarId>('lion_cub');
   const [avatarColor, setAvatarColor] = useState<AvatarColor>('#d97706');
   const [joinCode, setJoinCode] = useState(initialQueryRoom);
   const [maxPlayers, setMaxPlayers] = useState(6);
@@ -100,18 +105,22 @@ export function App() {
   const [showQrModal, setShowQrModal] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [chatDrawerOpen, setChatDrawerOpen] = useState(false);
+  const [typedDraft, setTypedDraft] = useState('');
+  const [mutedPlayerIds, setMutedPlayerIds] = useState<Set<string>>(() => new Set());
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState<number>(0);
   const [wrongShake, setWrongShake] = useState(false);
   const [tipIndex, setTipIndex] = useState(0);
-  const [showSplash, setShowSplash] = useState(true);
+  const [showConnWarn, setShowConnWarn] = useState(false);
   const [lanInfo, setLanInfo] = useState<{ lanIp: string | null; port: number } | null>(null);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [sheetMinimized, setSheetMinimized] = useState(false);
   const [scanningIdx, setScanningIdx] = useState(0);
 
   const prevPhaseRef = useRef<string | null>(null);
-  const lastBeatSecRef = useRef<number>(-1);
+  const lastBeepSecRef = useRef<number>(-1);
+  const prevChatCountRef = useRef<number>(0);
+  const prevRxCountRef = useRef<number>(0);
 
   const t = TRANSLATIONS[lang];
 
@@ -119,13 +128,23 @@ export function App() {
     roomState && roomState.phase !== 'LOBBY' && roomState.phase !== 'GAME_OVER'
   );
 
-  // Brief splash dismissal once mounted & connected
+  const handleTapToStart = () => {
+    soundEngine.unlockOnUserGesture();
+    soundEngine.playButtonTap();
+    setAudioStarted(true);
+  };
+
+  // Delay connection banner slightly on initial load to avoid CLS layout shift during normal handshake
   useEffect(() => {
-    const timer = window.setTimeout(() => setShowSplash(false), connected ? 450 : 1400);
-    return () => clearTimeout(timer);
+    if (connected) {
+      setShowConnWarn(false);
+      return;
+    }
+    const id = window.setTimeout(() => setShowConnWarn(true), 1200);
+    return () => clearTimeout(id);
   }, [connected]);
 
-  // Rotate loading tips
+  // Rotate tips
   useEffect(() => {
     const id = window.setInterval(() => {
       setTipIndex((i) => (i + 1) % t.tips.length);
@@ -181,6 +200,19 @@ export function App() {
     }
   }, [roomState?.phase, roomState?.currentRound]);
 
+  // Sync background music track to current game phase & final-10s tension
+  useEffect(() => {
+    if (!roomState || roomState.phase === 'LOBBY') {
+      soundEngine.setMusicMode('lobby');
+    } else if (roomState.phase === 'GAME_OVER') {
+      soundEngine.setMusicMode('none');
+    } else if (roomState.phase === 'POLICE_GUESS' && secondsLeft > 0 && secondsLeft <= 10) {
+      soundEngine.setMusicMode('tense');
+    } else {
+      soundEngine.setMusicMode('gameplay');
+    }
+  }, [roomState, secondsLeft]);
+
   // Animated detective scanner moving across seats while Police hunts
   useEffect(() => {
     if (roomState?.phase !== 'POLICE_GUESS' || reduceMotion) return;
@@ -209,6 +241,7 @@ export function App() {
     } else if (phase === 'SUSPENSE') {
       soundEngine.playDrumRoll();
     } else if (phase === 'ROUND_RESULT' && roomState.lastRoundResult) {
+      soundEngine.playTickUp();
       if (roomState.lastRoundResult.policeCorrect) {
         soundEngine.playCatchSuccess();
       } else {
@@ -221,11 +254,32 @@ export function App() {
     }
   }, [roomState]);
 
-  // Live countdown timer + last 10s heartbeat sound
+  // Audio feedback for incoming chat and reactions (respecting local player mute)
+  useEffect(() => {
+    if (chatMessages.length > prevChatCountRef.current) {
+      const latest = chatMessages[chatMessages.length - 1];
+      if (latest && latest.playerId !== playerId && !mutedPlayerIds.has(latest.playerId)) {
+        soundEngine.playChatNotification();
+      }
+    }
+    prevChatCountRef.current = chatMessages.length;
+  }, [chatMessages, playerId, mutedPlayerIds]);
+
+  useEffect(() => {
+    if (reactions.length > prevRxCountRef.current) {
+      const latest = reactions[reactions.length - 1];
+      if (latest && !mutedPlayerIds.has(latest.playerId)) {
+        soundEngine.playEmojiPop();
+      }
+    }
+    prevRxCountRef.current = reactions.length;
+  }, [reactions, mutedPlayerIds]);
+
+  // Live countdown timer + last 10s countdown beeps
   useEffect(() => {
     if (!roomState?.phaseEndsAt) {
       setSecondsLeft(0);
-      lastBeatSecRef.current = -1;
+      lastBeepSecRef.current = -1;
       return;
     }
 
@@ -236,10 +290,10 @@ export function App() {
         roomState.phase === 'POLICE_GUESS' &&
         remaining > 0 &&
         remaining <= 10 &&
-        remaining !== lastBeatSecRef.current
+        remaining !== lastBeepSecRef.current
       ) {
-        lastBeatSecRef.current = remaining;
-        soundEngine.playHeartbeat();
+        lastBeepSecRef.current = remaining;
+        soundEngine.playCountdownBeep();
       }
     };
 
@@ -252,8 +306,6 @@ export function App() {
     const next = !muted;
     setMuted(next);
     soundEngine.setMuted(next);
-    if (next) setMusicOn(false);
-    else setMusicOn(soundEngine.isMusicEnabled());
   };
 
   const toggleMusic = () => {
@@ -265,9 +317,18 @@ export function App() {
     setMusicOn(next);
   };
 
-  const handleVolumeChange = (val: number) => {
-    setVolume(val);
-    soundEngine.setVolume(val);
+  const handleMusicVolumeChange = (val: number) => {
+    setMusicVolume(val);
+    soundEngine.setMusicVolume(val);
+    if (val > 0 && muted) {
+      setMuted(false);
+      soundEngine.setMuted(false);
+    }
+  };
+
+  const handleEffectsVolumeChange = (val: number) => {
+    setEffectsVolume(val);
+    soundEngine.setEffectsVolume(val);
     if (val > 0 && muted) {
       setMuted(false);
       soundEngine.setMuted(false);
@@ -279,6 +340,15 @@ export function App() {
     setHapticsOn(next);
     soundEngine.setHapticsEnabled(next);
     if (next) soundEngine.vibrate(30);
+  };
+
+  const toggleMuteOtherPlayer = (targetId: string) => {
+    setMutedPlayerIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(targetId)) next.delete(targetId);
+      else next.add(targetId);
+      return next;
+    });
   };
 
   const handleToggleChit = () => {
@@ -295,6 +365,15 @@ export function App() {
     if (res.outcome === 'accepted') {
       setInstallPrompt(null);
     }
+  };
+
+  const handleTypedChatSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = typedDraft.trim();
+    if (!trimmed) return;
+    soundEngine.playButtonTap();
+    void sendTypedChat(trimmed);
+    setTypedDraft('');
   };
 
   const inviteUrl = useMemo(() => {
@@ -327,7 +406,6 @@ export function App() {
     }
   };
 
-  // Keyboard navigation across court seats / suspect buttons
   const handleCourtKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
     const focusables = Array.from(
@@ -363,10 +441,30 @@ export function App() {
     return [...roomState.players].sort((a, b) => b.score - a.score || a.seatIndex - b.seatIndex);
   }, [roomState]);
 
+  const visibleChatMessages = useMemo(
+    () => chatMessages.filter((m) => !mutedPlayerIds.has(m.playerId)),
+    [chatMessages, mutedPlayerIds]
+  );
+
+  const visibleReactions = useMemo(
+    () => reactions.filter((rx) => !mutedPlayerIds.has(rx.playerId)),
+    [reactions, mutedPlayerIds]
+  );
+
   const spotlightActive =
     roomState?.phase === 'REVEAL_RAJA' || roomState?.phase === 'REVEAL_POLICE';
 
-  const latestChat = chatMessages.at(-1) ?? null;
+  const latestChat = visibleChatMessages.at(-1) ?? null;
+
+  const chorSpotlightPlayer = useMemo(() => {
+    if (!roomState?.lastRoundResult) return null;
+    return (
+      roomState.players.find((p) => p.id === roomState.lastRoundResult!.chorPlayerId) ?? null
+    );
+  }, [roomState]);
+
+  const renderChatText = (msg: (typeof visibleChatMessages)[number]) =>
+    msg.kind === 'typed' ? msg.text || '' : msg.phraseId ? t.chat[msg.phraseId] : '';
 
   return (
     <div
@@ -379,27 +477,58 @@ export function App() {
         .filter(Boolean)
         .join(' ')}
       data-theme={theme}
-      onPointerDown={() => soundEngine.unlockOnUserGesture()}
+      onPointerDown={() => {
+        if (!audioStarted) {
+          soundEngine.unlockOnUserGesture();
+          setAudioStarted(true);
+        }
+      }}
     >
-      {/* Brief splash tips only on home screen */}
-      {showSplash && !roomState && (
-        <div className="splash-strip" role="status" aria-live="polite">
-          <span className="splash-icon" aria-hidden="true">
-            👑
-          </span>
-          <div>
-            <strong>{t.loadingTipLabel}:</strong> {t.tips[tipIndex]}
+      {/* Tap to Start Splash Gate (unlocks Web Audio / Howler on iOS Safari & Chrome cleanly) */}
+      {!audioStarted && !roomState && (
+        <div
+          className="splash-gate-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.appTitle}
+          data-testid="tap-to-start-splash"
+        >
+          <div className="splash-gate-card">
+            <img
+              src="/assets/brand/logo-emblem-256.webp"
+              alt={t.appTitle}
+              className="splash-logo-img"
+              width={132}
+              height={132}
+            />
+            <h2 className="splash-title">{t.appTitle}</h2>
+            <p className="splash-sub">{t.tapToStartSub}</p>
+            <div className="tip-card splash-tip">
+              <strong>💡 {t.loadingTipLabel}:</strong> {t.tips[tipIndex]}
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-lg btn-arcade splash-start-btn"
+              onClick={handleTapToStart}
+              data-testid="tap-to-start-btn"
+            >
+              🎵 {t.tapToStart}
+            </button>
           </div>
         </div>
       )}
 
-      {/* Show full Home/Lobby header ONLY outside active gameplay; during active game show compact 1-row HUD */}
+      {/* Home & Lobby Header; compact 1-row Game HUD during active gameplay */}
       {!inActiveGame ? (
         <header className="top-bar">
           <div className="brand">
-            <span className="brand-crest" aria-hidden="true">
-              👑
-            </span>
+            <img
+              src="/assets/brand/logo-emblem-256.webp"
+              alt={t.appTitle}
+              className="brand-logo-img"
+              width={46}
+              height={46}
+            />
             <div>
               <h1 className="brand-title">{t.appTitle}</h1>
               <p className="brand-sub">{t.appSubtitle}</p>
@@ -463,6 +592,7 @@ export function App() {
               onClick={toggleMute}
               aria-label={muted ? t.unmuteSound : t.muteSound}
               title={muted ? t.unmuteSound : t.muteSound}
+              data-testid="mute-audio-btn"
             >
               {muted ? '🔇' : '🔊'}
             </button>
@@ -472,6 +602,14 @@ export function App() {
         roomState && (
           <header className="game-hud-bar">
             <div className="hud-left">
+              <img
+                src="/assets/brand/logo-emblem-256.webp"
+                alt=""
+                className="hud-mini-logo"
+                width={28}
+                height={28}
+                aria-hidden="true"
+              />
               <span className="hud-pill hud-round" data-testid="round-indicator">
                 {t.roundLabel} {roomState.currentRound}/{roomState.totalRounds}
               </span>
@@ -523,6 +661,7 @@ export function App() {
                 className="hud-icon-btn"
                 onClick={toggleMute}
                 aria-label={muted ? t.unmuteSound : t.muteSound}
+                data-testid="mute-audio-btn"
               >
                 {muted ? '🔇' : '🔊'}
               </button>
@@ -541,7 +680,7 @@ export function App() {
         )
       )}
 
-      {!connected && (
+      {showConnWarn && (
         <div className="banner banner-warn" role="status">
           Connecting to royal court server...
         </div>
@@ -609,11 +748,24 @@ export function App() {
                     {previewDeck.map((role) => (
                       <div
                         key={role.id}
-                        className="role-chip"
+                        className="role-chip role-chip-illustrated"
                         style={{ '--role-accent': role.accentColor } as React.CSSProperties}
                       >
-                        <span>{role.emoji}</span>
-                        <span>{t.roles[role.id]}</span>
+                        <img
+                          src={`/assets/roles/${role.id.toLowerCase()}-256.webp`}
+                          alt={t.roles[role.id]}
+                          className="role-chip-img"
+                          width={34}
+                          height={34}
+                          loading="lazy"
+                        />
+                        <div className="role-chip-labels">
+                          <span>{t.roles[role.id]}</span>
+                          <small>
+                            {ALL_ROLE_TRANSLATIONS.en[role.id]} / {ALL_ROLE_TRANSLATIONS.te[role.id]}{' '}
+                            / {ALL_ROLE_TRANSLATIONS.hi[role.id]}
+                          </small>
+                        </div>
                         <strong>{role.points}</strong>
                       </div>
                     ))}
@@ -643,14 +795,29 @@ export function App() {
 
                   <label className="field">
                     <span>
-                      {t.volumeLabel}: <strong>{Math.round(volume * 100)}%</strong>
+                      {t.musicVolumeLabel}: <strong>{Math.round(musicVolume * 100)}%</strong>
                     </span>
                     <input
                       type="range"
                       min={0}
                       max={100}
-                      value={Math.round(volume * 100)}
-                      onChange={(e) => handleVolumeChange(Number(e.target.value) / 100)}
+                      value={Math.round(musicVolume * 100)}
+                      onChange={(e) => handleMusicVolumeChange(Number(e.target.value) / 100)}
+                      data-testid="music-volume-slider"
+                    />
+                  </label>
+
+                  <label className="field">
+                    <span>
+                      {t.effectsVolumeLabel}: <strong>{Math.round(effectsVolume * 100)}%</strong>
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={Math.round(effectsVolume * 100)}
+                      onChange={(e) => handleEffectsVolumeChange(Number(e.target.value) / 100)}
+                      data-testid="effects-volume-slider"
                     />
                   </label>
 
@@ -728,10 +895,10 @@ export function App() {
                     />
                   </label>
 
-                  {/* Avatar & Colour Picker */}
+                  {/* 16 Illustrated Avatars & Colour Picker */}
                   <div className="avatar-picker-box">
                     <div className="avatar-picker-head">
-                      <span>{t.chooseAvatar}</span>
+                      <span>{t.chooseAvatar} (16)</span>
                       <AvatarBadge avatarId={avatarId} color={avatarColor} size="md" />
                     </div>
                     <div className="avatar-grid" role="radiogroup" aria-label={t.chooseAvatar}>
@@ -742,6 +909,7 @@ export function App() {
                           role="radio"
                           aria-checked={avatarId === av.id}
                           aria-label={av.label}
+                          title={av.label}
                           className={`avatar-pick-btn ${avatarId === av.id ? 'selected' : ''}`}
                           onClick={() => {
                             soundEngine.playButtonTap();
@@ -869,11 +1037,20 @@ export function App() {
                 {previewDeck.map((role) => (
                   <div
                     key={role.id}
-                    className="role-chip"
+                    className="role-chip role-chip-illustrated"
                     style={{ '--role-accent': role.accentColor } as React.CSSProperties}
                   >
-                    <span>{role.emoji}</span>
-                    <span>{t.roles[role.id]}</span>
+                    <img
+                      src={`/assets/roles/${role.id.toLowerCase()}-256.webp`}
+                      alt={t.roles[role.id]}
+                      className="role-chip-img"
+                      width={34}
+                      height={34}
+                      loading="lazy"
+                    />
+                    <div className="role-chip-labels">
+                      <span>{t.roles[role.id]}</span>
+                    </div>
                     <strong>{role.points}</strong>
                   </div>
                 ))}
@@ -910,6 +1087,18 @@ export function App() {
               </div>
 
               <div className="room-actions">
+                {isHost && (
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${
+                      roomState.typedChatEnabled ? 'btn-primary' : 'btn-secondary'
+                    }`}
+                    onClick={() => void toggleTypedChat(!roomState.typedChatEnabled)}
+                    data-testid="toggle-typed-chat-btn"
+                  >
+                    💬 {roomState.typedChatEnabled ? t.typedChatOn : t.typedChatOff}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
@@ -1003,23 +1192,25 @@ export function App() {
             </section>
           </div>
         ) : (
-          /* Single-Screen Active Game Arena (Zero-scroll on mobile & desktop) */
+          /* Single-Screen Active Game Arena */
           <div className="arena-columns active-arena-fit">
             <div className="arena-main">
               <section
-                className={`royal-panel court-table-panel ${spotlightActive ? 'has-spotlight-veil' : ''} ${wrongShake ? 'court-shake' : ''}`}
+                className={`royal-panel court-table-panel ${spotlightActive ? 'has-spotlight-veil' : ''} ${
+                  wrongShake ? 'court-shake' : ''
+                }`}
                 onKeyDown={handleCourtKeyDown}
               >
-                {/* Floating Emoji Reactions + Latest Chat Bubble */}
+                {/* Floating Emoji Reactions + Latest Chat Bubble (non-blocking overlay) */}
                 <div className="floating-reactions" aria-live="polite">
-                  {reactions.map((rx) => (
+                  {visibleReactions.map((rx) => (
                     <span key={rx.id} className="floating-rx">
                       {rx.emoji} <small>{rx.playerName}</small>
                     </span>
                   ))}
                   {latestChat && !chatDrawerOpen && (
                     <span key={latestChat.id} className="floating-chat-toast">
-                      💬 <strong>{latestChat.playerName}:</strong> {t.chat[latestChat.phraseId]}
+                      💬 <strong>{latestChat.playerName}:</strong> {renderChatText(latestChat)}
                     </span>
                   )}
                 </div>
@@ -1039,9 +1230,13 @@ export function App() {
 
                   {roomState.phase === 'REVEAL_RAJA' && (
                     <div className="dramatic-reveal spotlight-reveal">
-                      <span className="reveal-big-emoji" aria-hidden="true">
-                        👑
-                      </span>
+                      <img
+                        src="/assets/roles/raja-256.webp"
+                        alt={t.roles.RAJA}
+                        className="stage-role-thumb"
+                        width={56}
+                        height={56}
+                      />
                       <h2>{t.rajaAnnounced}</h2>
                       <p className="reveal-highlight">
                         {roomState.players.find((p) => p.id === roomState.rajaPlayerId)?.name}
@@ -1051,9 +1246,13 @@ export function App() {
 
                   {roomState.phase === 'REVEAL_POLICE' && (
                     <div className="dramatic-reveal spotlight-reveal">
-                      <span className="reveal-big-emoji" aria-hidden="true">
-                        🛡️
-                      </span>
+                      <img
+                        src="/assets/roles/police-256.webp"
+                        alt={t.roles.POLICE}
+                        className="stage-role-thumb"
+                        width={56}
+                        height={56}
+                      />
                       <h2>{t.policeAnnounced}</h2>
                       <p className="reveal-highlight">
                         {roomState.players.find((p) => p.id === roomState.policePlayerId)?.name}
@@ -1089,9 +1288,6 @@ export function App() {
                   {roomState.phase === 'ROUND_RESULT' && roomState.lastRoundResult && (
                     <div className="result-banner" data-testid="round-result-banner">
                       <div className="verdict-row">
-                        <span className="reveal-big-emoji" aria-hidden="true">
-                          {roomState.lastRoundResult.policeCorrect ? '🚔' : '🎭'}
-                        </span>
                         <div>
                           <h2>
                             {roomState.lastRoundResult.policeCorrect
@@ -1104,6 +1300,15 @@ export function App() {
                         </div>
                       </div>
 
+                      {/* Large Chor Portrait + Player Name + Caught/Escaped Stamp */}
+                      {chorSpotlightPlayer && (
+                        <ChorSpotlightCard
+                          chorPlayer={chorSpotlightPlayer}
+                          policeCorrect={roomState.lastRoundResult.policeCorrect}
+                          t={t}
+                        />
+                      )}
+
                       <div className="mvp-badge">
                         <span>🌟 {t.roundMvp}: </span>
                         <strong>
@@ -1115,7 +1320,6 @@ export function App() {
                         </strong>
                       </div>
 
-                      {/* Compact 2-col role summary so it fits without scrolling */}
                       <div className="round-reveals-compact">
                         {roomState.lastRoundResult.reveals.map((item) => {
                           const roleDef = ROLES_CONFIG[item.roleId];
@@ -1160,6 +1364,7 @@ export function App() {
                       roomState.phase === 'POLICE_GUESS' && scanningTargetId === p.id;
                     const canAccuse =
                       roomState.phase === 'POLICE_GUESS' && isPolice && !isSelf && !isRaja;
+                    const isPlayerMuted = mutedPlayerIds.has(p.id);
 
                     const revealedDef = p.revealedRole ? ROLES_CONFIG[p.revealedRole] : null;
                     const angleDeg = (360 / Math.max(1, roomState.players.length)) * idx - 90;
@@ -1193,14 +1398,12 @@ export function App() {
                         }
                         data-testid={`seat-${p.id}`}
                       >
-                        {/* Flying chit landing animation during SHUFFLING */}
                         {roomState.phase === 'SHUFFLING' && (
                           <span className="incoming-chit" aria-hidden="true">
                             📜
                           </span>
                         )}
 
-                        {/* Moving Detective Scanner */}
                         {isScanning && (
                           <span className="scanner-lens" aria-hidden="true">
                             🔍
@@ -1240,6 +1443,18 @@ export function App() {
                             {!p.connected && (
                               <span className="badge badge-offline">{t.offlineBadge}</span>
                             )}
+                            {!isSelf && !p.isBot && (
+                              <button
+                                type="button"
+                                className={`mute-player-btn ${isPlayerMuted ? 'is-muted' : ''}`}
+                                onClick={() => toggleMuteOtherPlayer(p.id)}
+                                title={isPlayerMuted ? t.unmutePlayer : t.mutePlayer}
+                                aria-label={isPlayerMuted ? t.unmutePlayer : t.mutePlayer}
+                                data-testid={`mute-player-${p.id}`}
+                              >
+                                {isPlayerMuted ? '🔇' : '💬'}
+                              </button>
+                            )}
                           </div>
 
                           {canAccuse && (
@@ -1261,7 +1476,7 @@ export function App() {
               </section>
             </div>
 
-            {/* Right / Bottom Dock: Secret Parchi + 1-row Emojis + Floating Chat Trigger */}
+            {/* Right / Bottom Dock: Secret Parchi + 1-row Emojis + Desktop Chat */}
             <aside className="arena-sidebar">
               <div className="royal-panel parchi-sticky-card">
                 <ParchiChit
@@ -1271,7 +1486,6 @@ export function App() {
                   onToggleReveal={handleToggleChit}
                   t={t}
                 />
-                {/* 1-row quick emoji bar right inside the bottom dock on mobile (no scroll needed!) */}
                 <div className="quick-emoji-strip">
                   {ALLOWED_REACTIONS.map((emoji) => (
                     <button
@@ -1301,7 +1515,6 @@ export function App() {
                 </div>
               </div>
 
-              {/* Desktop & Tablet Side Leaderboard */}
               <div className="royal-panel sidebar-leaderboard">
                 <h3>{t.leaderboard}</h3>
                 <div className="mini-standings">
@@ -1318,9 +1531,26 @@ export function App() {
                 </div>
               </div>
 
-              {/* Desktop inline Quick Chat */}
-              <div className="royal-panel social-panel desktop-social-panel">
-                <h3>{t.quickChat}</h3>
+              {/* Desktop Quick Phrases + Typed Chat (non-blocking compact overlay during hunt) */}
+              <div
+                className={`royal-panel social-panel desktop-social-panel ${
+                  roomState.phase === 'POLICE_GUESS' ? 'chat-overlay-hunt' : ''
+                }`}
+              >
+                <div className="social-head">
+                  <h3>{t.quickChat}</h3>
+                  {isHost && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs"
+                      onClick={() => void toggleTypedChat(!roomState.typedChatEnabled)}
+                      data-testid="desktop-toggle-typed-chat"
+                    >
+                      {roomState.typedChatEnabled ? t.typedChatOn : t.typedChatOff}
+                    </button>
+                  )}
+                </div>
+
                 <div className="preset-phrases">
                   {PRESET_CHAT_PHRASES.map((phrase) => (
                     <button
@@ -1337,11 +1567,37 @@ export function App() {
                   ))}
                 </div>
 
-                {chatMessages.length > 0 && (
+                {roomState.typedChatEnabled ? (
+                  <form className="typed-chat-form" onSubmit={handleTypedChatSubmit}>
+                    <input
+                      type="text"
+                      maxLength={GAME_LIMITS.MAX_TYPED_CHAT_LENGTH}
+                      value={typedDraft}
+                      onChange={(e) => setTypedDraft(e.target.value)}
+                      placeholder={t.typedChatPlaceholder}
+                      data-testid="typed-chat-input"
+                    />
+                    <button
+                      type="submit"
+                      className="btn btn-primary btn-xs"
+                      disabled={!typedDraft.trim()}
+                      data-testid="typed-chat-send-btn"
+                    >
+                      {t.sendBtn}
+                    </button>
+                  </form>
+                ) : (
+                  <p className="muted-text chat-disabled-note">{t.typedChatDisabledNote}</p>
+                )}
+
+                {visibleChatMessages.length > 0 && (
                   <div className="chat-feed" aria-live="polite">
-                    {chatMessages.slice(-4).map((m) => (
+                    {visibleChatMessages.slice(-4).map((m) => (
                       <div key={m.id} className="chat-line">
-                        <strong>{m.playerName}:</strong> <span>{t.chat[m.phraseId]}</span>
+                        <AvatarBadge avatarId={m.avatarId} color={m.avatarColor} size="sm" />
+                        <span>
+                          <strong>{m.playerName}:</strong> {renderChatText(m)}
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -1352,34 +1608,53 @@ export function App() {
         )}
       </main>
 
-      {/* Floating Chat Overlay Drawer (Zero scrolling needed!) */}
+      {/* Floating Chat Overlay Drawer (never covers cards or guess buttons during Police hunt) */}
       {inActiveGame && chatDrawerOpen && (
         <div
-          className="chat-floating-drawer"
+          className={`chat-floating-drawer ${
+            roomState?.phase === 'POLICE_GUESS' ? 'is-hunt-compact' : ''
+          }`}
           role="dialog"
           aria-label={t.quickChat}
           data-testid="chat-floating-drawer"
         >
           <div className="drawer-head">
             <strong>💬 {t.quickChat}</strong>
-            <button
-              type="button"
-              className="btn btn-ghost btn-xs"
-              onClick={() => setChatDrawerOpen(false)}
-              aria-label="Close chat"
-            >
-              ✕
-            </button>
+            <div className="drawer-head-actions">
+              {isHost && roomState && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-xs"
+                  onClick={() => void toggleTypedChat(!roomState.typedChatEnabled)}
+                  data-testid="drawer-toggle-typed-chat"
+                >
+                  {roomState.typedChatEnabled ? t.typedChatOn : t.typedChatOff}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-ghost btn-xs"
+                onClick={() => setChatDrawerOpen(false)}
+                aria-label="Close chat"
+              >
+                ✕
+              </button>
+            </div>
           </div>
-          {chatMessages.length > 0 && (
+
+          {visibleChatMessages.length > 0 && (
             <div className="chat-feed drawer-feed" aria-live="polite">
-              {chatMessages.slice(-4).map((m) => (
+              {visibleChatMessages.slice(-5).map((m) => (
                 <div key={m.id} className="chat-line">
-                  <strong>{m.playerName}:</strong> <span>{t.chat[m.phraseId]}</span>
+                  <AvatarBadge avatarId={m.avatarId} color={m.avatarColor} size="sm" />
+                  <span>
+                    <strong>{m.playerName}:</strong> {renderChatText(m)}
+                  </span>
                 </div>
               ))}
             </div>
           )}
+
           <div className="preset-phrases">
             {PRESET_CHAT_PHRASES.map((phrase) => (
               <button
@@ -1396,6 +1671,29 @@ export function App() {
               </button>
             ))}
           </div>
+
+          {roomState?.typedChatEnabled ? (
+            <form className="typed-chat-form" onSubmit={handleTypedChatSubmit}>
+              <input
+                type="text"
+                maxLength={GAME_LIMITS.MAX_TYPED_CHAT_LENGTH}
+                value={typedDraft}
+                onChange={(e) => setTypedDraft(e.target.value)}
+                placeholder={t.typedChatPlaceholder}
+                data-testid="drawer-typed-chat-input"
+              />
+              <button
+                type="submit"
+                className="btn btn-primary btn-xs"
+                disabled={!typedDraft.trim()}
+                data-testid="drawer-typed-chat-send-btn"
+              >
+                {t.sendBtn}
+              </button>
+            </form>
+          ) : (
+            <p className="muted-text chat-disabled-note">{t.typedChatDisabledNote}</p>
+          )}
         </div>
       )}
 

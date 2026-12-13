@@ -1,5 +1,13 @@
-const CACHE_NAME = 'rrpc-shell-v2';
-const SHELL_URLS = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
+const CACHE_NAME = 'rrpc-shell-v3';
+const SHELL_URLS = [
+  '/',
+  '/manifest.webmanifest',
+  '/assets/brand/logo-emblem-256.webp',
+  '/assets/brand/logo-emblem.svg',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -26,7 +34,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for HTML navigation so updates arrive immediately while offline shell still works
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -40,13 +47,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for static assets
   event.respondWith(
     caches.match(request).then(
       (cached) =>
         cached ||
         fetch(request).then((res) => {
-          if (res.ok && (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/'))) {
+          if (
+            res.ok &&
+            (url.pathname.startsWith('/assets/') ||
+              url.pathname.startsWith('/audio/') ||
+              url.pathname.startsWith('/icons/'))
+          ) {
             const clone = res.clone();
             caches.open(CACHE_NAME).then((c) => c.put(request, clone)).catch(() => {});
           }

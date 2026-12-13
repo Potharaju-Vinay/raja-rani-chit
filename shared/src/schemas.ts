@@ -12,12 +12,29 @@ import {
 } from './constants';
 
 const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F-\u009F]/g;
+const SCRIPT_STYLE_BLOCK_RE = /<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi;
+const HTML_TAG_RE = /<[^>]*>/g;
+const URL_RE = /(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|net|org|io|in|co|app|dev|xyz|gg|me)(?:\/\S*)?/gi;
 
 /**
  * Strips control characters, collapses whitespace, and trims user strings.
  */
 export function sanitizeText(input: string): string {
   return input.replace(CONTROL_CHARS_RE, '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Strips script/style blocks, HTML tags, angle brackets, and URLs for safe plain-text chat.
+ */
+export function stripLinksAndHtml(input: string): string {
+  return input
+    .replace(CONTROL_CHARS_RE, '')
+    .replace(SCRIPT_STYLE_BLOCK_RE, '')
+    .replace(HTML_TAG_RE, '')
+    .replace(/[<>]/g, '')
+    .replace(URL_RE, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
@@ -62,7 +79,7 @@ export const AvatarIdSchema = z
   .string()
   .refine((id): id is AvatarId => AvatarIdSet.has(id), 'Invalid avatar selection')
   .optional()
-  .default('crown');
+  .default('lion_cub');
 
 const AvatarColorSet = new Set<string>(AVATAR_COLORS);
 export const AvatarColorSchema = z
@@ -110,6 +127,28 @@ export const PresetChatIdSet = new Set<string>(PRESET_CHAT_PHRASES.map((p) => p.
 export const PresetChatSchema = z.object({
   roomCode: RoomCodeSchema,
   phraseId: z.string().refine((id): id is PresetChatId => PresetChatIdSet.has(id), 'Invalid preset phrase'),
+});
+
+export const TypedChatSchema = z.object({
+  roomCode: RoomCodeSchema,
+  text: z
+    .string()
+    .max(GAME_LIMITS.MAX_TYPED_CHAT_LENGTH * 2) // allow raw whitespace/tags before stripping, then check <= 120
+    .transform(stripLinksAndHtml)
+    .pipe(
+      z
+        .string()
+        .min(1, 'Message cannot be empty')
+        .max(
+          GAME_LIMITS.MAX_TYPED_CHAT_LENGTH,
+          `Message must be at most ${GAME_LIMITS.MAX_TYPED_CHAT_LENGTH} characters`
+        )
+    ),
+});
+
+export const ToggleTypedChatSchema = z.object({
+  roomCode: RoomCodeSchema,
+  enabled: z.boolean(),
 });
 
 export const AllowedReactionSet = new Set<string>(ALLOWED_REACTIONS);

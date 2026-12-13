@@ -48,9 +48,10 @@ export async function createAppServer(config: ServerConfig): Promise<AppInstance
         directives: {
           defaultSrc: ["'self'"],
           scriptSrc: ["'self'"],
-          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-          fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          fontSrc: ["'self'", 'data:'],
           imgSrc: ["'self'", 'data:', 'blob:'],
+          mediaSrc: ["'self'"],
           connectSrc: ["'self'", 'ws:', 'wss:', ...config.allowedOrigins],
           manifestSrc: ["'self'"],
           workerSrc: ["'self'"],
@@ -117,13 +118,12 @@ export async function createAppServer(config: ServerConfig): Promise<AppInstance
     }
   }
 
-  const roomManager = new RoomManager(io, config);
-  roomManager.startCleanupSweep();
-
   const rateLimiter = new SocketRateLimiter(
     config.SOCKET_EVENTS_PER_SEC,
     config.MAX_IP_CONNECTIONS
   );
+  const roomManager = new RoomManager(io, config, rateLimiter);
+  roomManager.startCleanupSweep();
   const limiterCleanup = setInterval(() => {
     rateLimiter.cleanupStaleIpBuckets();
   }, 120_000);
@@ -164,6 +164,8 @@ export async function createAppServer(config: ServerConfig): Promise<AppInstance
   const clientDistDir = path.resolve(__dirname, '../../client/dist');
   if (fs.existsSync(clientDistDir)) {
     app.use('/assets', express.static(path.join(clientDistDir, 'assets'), { maxAge: '365d', immutable: true }));
+    app.use('/audio', express.static(path.join(clientDistDir, 'audio'), { maxAge: '365d', immutable: true }));
+    app.use('/icons', express.static(path.join(clientDistDir, 'icons'), { maxAge: '365d', immutable: true }));
     app.use(
       express.static(clientDistDir, {
         maxAge: '1h',

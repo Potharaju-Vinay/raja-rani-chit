@@ -266,6 +266,32 @@ export function useSocketGame() {
     [emitWithAck, roomState]
   );
 
+  const sendTypedChat = useCallback(
+    async (text: string) => {
+      if (!roomState) return;
+      setErrorMsg(null);
+      try {
+        await emitWithAck('chat:typed', { roomCode: roomState.roomCode, text });
+      } catch (err) {
+        setErrorMsg((err as Error).message);
+      }
+    },
+    [emitWithAck, roomState]
+  );
+
+  const toggleTypedChat = useCallback(
+    async (enabled: boolean) => {
+      if (!roomState) return;
+      setErrorMsg(null);
+      try {
+        await emitWithAck('room:toggle_typed_chat', { roomCode: roomState.roomCode, enabled });
+      } catch (err) {
+        setErrorMsg((err as Error).message);
+      }
+    },
+    [emitWithAck, roomState]
+  );
+
   const sendReaction = useCallback(
     async (emoji: AllowedReaction) => {
       if (!roomState) return;
@@ -311,6 +337,8 @@ export function useSocketGame() {
     nextRound,
     playAgain,
     sendPresetChat,
+    sendTypedChat,
+    toggleTypedChat,
     sendReaction,
     leaveRoom,
   };

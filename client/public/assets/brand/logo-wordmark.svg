@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 96">
+  <defs>
+    <linearGradient id="goldText" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="440" height="96" rx="20" fill="#3b0d18" stroke="#f59e0b" stroke-width="2.5"/>
+  <g transform="translate(14,12) scale(0.56)">
+    <rect x="26" y="62" width="76" height="42" rx="10" fill="#f8ecd4" stroke="#b45309" stroke-width="3"/>
+    <circle cx="64" cy="85" r="11" fill="#b91c1c" stroke="#fbbf24" stroke-width="2"/>
+    <path d="M34 56L28 30l20 14 16-20 16 20 20-14-6 26z" fill="#fbbf24" stroke="#78350f" stroke-width="2.5"/>
+  </g>
+  <text x="98" y="47" font-family="Georgia, serif" font-size="30" font-weight="bold" fill="url(#goldText)">RAJA RANI CHIT</text>
+  <text x="99" y="72" font-family="system-ui, sans-serif" font-size="14" font-weight="bold" fill="#f8ecd4" letter-spacing="1.5">ROYAL COURT PARCHI ARCADE</text>
+</svg>

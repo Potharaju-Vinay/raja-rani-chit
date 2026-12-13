@@ -80,6 +80,7 @@ export interface PublicRoomState {
   totalRounds: number;
   currentRound: number;
   practiceMode: boolean;
+  typedChatEnabled: boolean;
   hostPlayerId: string;
   rajaPlayerId: string | null;
   policePlayerId: string | null;
@@ -101,9 +102,13 @@ export interface JoinSuccessPayload {
 
 export interface ChatBroadcastPayload {
   id: string;
+  kind: 'preset' | 'typed';
   playerId: string;
   playerName: string;
-  phraseId: PresetChatId;
+  avatarId: AvatarId;
+  avatarColor: AvatarColor;
+  phraseId?: PresetChatId;
+  text?: string;
   timestamp: number;
 }
 

@@ -68,12 +68,12 @@ describe('Game Engine Unit Tests', () => {
 
   it('scores correct Police guess: Police +500, Chor 0, others get role points', () => {
     const players = [
-      { id: 'p1', name: 'A', avatarId: 'crown' as const, avatarColor: '#d97706' as const, currentScore: 1000, roleId: 'RAJA' as const },
-      { id: 'p2', name: 'B', avatarId: 'tiger' as const, avatarColor: '#db2777' as const, currentScore: 500, roleId: 'RANI' as const },
-      { id: 'p3', name: 'C', avatarId: 'peacock' as const, avatarColor: '#2563eb' as const, currentScore: 0, roleId: 'MANTRI' as const },
-      { id: 'p4', name: 'D', avatarId: 'lotus' as const, avatarColor: '#059669' as const, currentScore: 200, roleId: 'SENAPATI' as const },
-      { id: 'p5', name: 'E', avatarId: 'shield' as const, avatarColor: '#7c3aed' as const, currentScore: 100, roleId: 'POLICE' as const },
-      { id: 'p6', name: 'F', avatarId: 'mask' as const, avatarColor: '#dc2626' as const, currentScore: 300, roleId: 'CHOR' as const },
+      { id: 'p1', name: 'A', avatarId: 'lion_cub' as const, avatarColor: '#d97706' as const, currentScore: 1000, roleId: 'RAJA' as const },
+      { id: 'p2', name: 'B', avatarId: 'tiger_cub' as const, avatarColor: '#db2777' as const, currentScore: 500, roleId: 'RANI' as const },
+      { id: 'p3', name: 'C', avatarId: 'peacock_royal' as const, avatarColor: '#2563eb' as const, currentScore: 0, roleId: 'MANTRI' as const },
+      { id: 'p4', name: 'D', avatarId: 'arcade_guard' as const, avatarColor: '#059669' as const, currentScore: 200, roleId: 'SENAPATI' as const },
+      { id: 'p5', name: 'E', avatarId: 'monkey_detective' as const, avatarColor: '#7c3aed' as const, currentScore: 100, roleId: 'POLICE' as const },
+      { id: 'p6', name: 'F', avatarId: 'fantasy_ninja' as const, avatarColor: '#dc2626' as const, currentScore: 300, roleId: 'CHOR' as const },
     ];
 
     const res = scoreRound(players, 'p6', false);
@@ -92,11 +92,11 @@ describe('Game Engine Unit Tests', () => {
 
   it('scores wrong Police guess and timeout identically: Police 0, Chor +500', () => {
     const players = [
-      { id: 'p1', name: 'A', avatarId: 'crown' as const, avatarColor: '#d97706' as const, currentScore: 0, roleId: 'RAJA' as const },
-      { id: 'p2', name: 'B', avatarId: 'tiger' as const, avatarColor: '#db2777' as const, currentScore: 0, roleId: 'RANI' as const },
-      { id: 'p3', name: 'C', avatarId: 'peacock' as const, avatarColor: '#2563eb' as const, currentScore: 0, roleId: 'MANTRI' as const },
-      { id: 'p4', name: 'D', avatarId: 'shield' as const, avatarColor: '#7c3aed' as const, currentScore: 0, roleId: 'POLICE' as const },
-      { id: 'p5', name: 'E', avatarId: 'mask' as const, avatarColor: '#dc2626' as const, currentScore: 0, roleId: 'CHOR' as const },
+      { id: 'p1', name: 'A', avatarId: 'lion_cub' as const, avatarColor: '#d97706' as const, currentScore: 0, roleId: 'RAJA' as const },
+      { id: 'p2', name: 'B', avatarId: 'tiger_cub' as const, avatarColor: '#db2777' as const, currentScore: 0, roleId: 'RANI' as const },
+      { id: 'p3', name: 'C', avatarId: 'peacock_royal' as const, avatarColor: '#2563eb' as const, currentScore: 0, roleId: 'MANTRI' as const },
+      { id: 'p4', name: 'D', avatarId: 'monkey_detective' as const, avatarColor: '#7c3aed' as const, currentScore: 0, roleId: 'POLICE' as const },
+      { id: 'p5', name: 'E', avatarId: 'fantasy_ninja' as const, avatarColor: '#dc2626' as const, currentScore: 0, roleId: 'CHOR' as const },
     ];
 
     const wrongRes = scoreRound(players, 'p2', false);
@@ -114,10 +114,10 @@ describe('Game Engine Unit Tests', () => {
 
   it('handles ties fairly with competition ranking (1, 1, 3) and awards achievements', () => {
     const { podium, standings } = computeFinalStandings([
-      { id: 'p1', name: 'Asha', avatarId: 'crown', avatarColor: '#d97706', score: 4000, isBot: false, policeCatches: 2, fastCatches: 0, chorEscapes: 0, rajaCount: 2 },
-      { id: 'p2', name: 'Bala', avatarId: 'tiger', avatarColor: '#db2777', score: 4000, isBot: false, policeCatches: 0, fastCatches: 1, chorEscapes: 1, rajaCount: 1 },
-      { id: 'p3', name: 'Chitra', avatarId: 'peacock', avatarColor: '#2563eb', score: 2500, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
-      { id: 'p4', name: 'Deepak', avatarId: 'lotus', avatarColor: '#059669', score: 1500, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
+      { id: 'p1', name: 'Asha', avatarId: 'lion_cub', avatarColor: '#d97706', score: 4000, isBot: false, policeCatches: 2, fastCatches: 0, chorEscapes: 0, rajaCount: 2 },
+      { id: 'p2', name: 'Bala', avatarId: 'tiger_cub', avatarColor: '#db2777', score: 4000, isBot: false, policeCatches: 0, fastCatches: 1, chorEscapes: 1, rajaCount: 1 },
+      { id: 'p3', name: 'Chitra', avatarId: 'peacock_royal', avatarColor: '#2563eb', score: 2500, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
+      { id: 'p4', name: 'Deepak', avatarId: 'friend_beard', avatarColor: '#059669', score: 1500, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
     ]);
 
     expect(standings.map((s) => s.rank)).toEqual([1, 1, 3, 4]);
@@ -137,30 +137,30 @@ describe('Game Engine Unit Tests', () => {
     expect(GAME_LIMITS.POLICE_GUESS_SECONDS).toBe(30);
 
     const one = computeFinalStandings([
-      { id: 'p1', name: 'Solo', avatarId: 'crown', avatarColor: '#d97706', score: 2000, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 1 },
+      { id: 'p1', name: 'Solo', avatarId: 'lion_cub', avatarColor: '#d97706', score: 2000, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 1 },
     ]);
     expect(one.podium.map((p) => p.rank)).toEqual([1]);
 
     const two = computeFinalStandings([
-      { id: 'p1', name: 'One', avatarId: 'crown', avatarColor: '#d97706', score: 2500, isBot: false, policeCatches: 1, fastCatches: 0, chorEscapes: 0, rajaCount: 1 },
-      { id: 'p2', name: 'Two', avatarId: 'tiger', avatarColor: '#db2777', score: 1500, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
+      { id: 'p1', name: 'One', avatarId: 'lion_cub', avatarColor: '#d97706', score: 2500, isBot: false, policeCatches: 1, fastCatches: 0, chorEscapes: 0, rajaCount: 1 },
+      { id: 'p2', name: 'Two', avatarId: 'tiger_cub', avatarColor: '#db2777', score: 1500, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
     ]);
     expect(two.podium.map((p) => p.rank)).toEqual([1, 2]);
 
     const three = computeFinalStandings([
-      { id: 'p1', name: 'One', avatarId: 'crown', avatarColor: '#d97706', score: 3000, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 1 },
-      { id: 'p2', name: 'Two', avatarId: 'tiger', avatarColor: '#db2777', score: 2000, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
-      { id: 'p3', name: 'Three', avatarId: 'peacock', avatarColor: '#2563eb', score: 1000, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
+      { id: 'p1', name: 'One', avatarId: 'lion_cub', avatarColor: '#d97706', score: 3000, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 1 },
+      { id: 'p2', name: 'Two', avatarId: 'tiger_cub', avatarColor: '#db2777', score: 2000, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
+      { id: 'p3', name: 'Three', avatarId: 'peacock_royal', avatarColor: '#2563eb', score: 1000, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
     ]);
     expect(three.podium.map((p) => p.rank)).toEqual([1, 2, 3]);
 
     const sixWithTie = computeFinalStandings([
-      { id: 'p1', name: 'A', avatarId: 'crown', avatarColor: '#d97706', score: 5000, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
-      { id: 'p2', name: 'B', avatarId: 'tiger', avatarColor: '#db2777', score: 3500, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
-      { id: 'p3', name: 'C', avatarId: 'peacock', avatarColor: '#2563eb', score: 3500, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
-      { id: 'p4', name: 'D', avatarId: 'lotus', avatarColor: '#059669', score: 2000, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
-      { id: 'p5', name: 'E', avatarId: 'shield', avatarColor: '#7c3aed', score: 1000, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
-      { id: 'p6', name: 'F', avatarId: 'mask', avatarColor: '#dc2626', score: 500, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
+      { id: 'p1', name: 'A', avatarId: 'lion_cub', avatarColor: '#d97706', score: 5000, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
+      { id: 'p2', name: 'B', avatarId: 'tiger_cub', avatarColor: '#db2777', score: 3500, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
+      { id: 'p3', name: 'C', avatarId: 'peacock_royal', avatarColor: '#2563eb', score: 3500, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
+      { id: 'p4', name: 'D', avatarId: 'friend_braids', avatarColor: '#059669', score: 2000, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
+      { id: 'p5', name: 'E', avatarId: 'monkey_detective', avatarColor: '#7c3aed', score: 1000, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
+      { id: 'p6', name: 'F', avatarId: 'fantasy_ninja', avatarColor: '#dc2626', score: 500, isBot: false, policeCatches: 0, fastCatches: 0, chorEscapes: 0, rajaCount: 0 },
     ]);
     expect(sixWithTie.standings.map((s) => s.rank)).toEqual([1, 2, 2, 4, 5, 6]);
     expect(sixWithTie.podium.map((p) => p.rank)).toEqual([1, 2, 2]);

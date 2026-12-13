@@ -5,6 +5,7 @@ export const GAME_LIMITS = {
   MAX_ROUNDS: 20,
   MIN_NAME_LENGTH: 2,
   MAX_NAME_LENGTH: 20,
+  MAX_TYPED_CHAT_LENGTH: 120,
   ROOM_CODE_LENGTH: 6,
   POLICE_GUESS_SECONDS: 30,
   SHUFFLE_DURATION_MS: 2200,
@@ -19,14 +20,22 @@ export const GAME_LIMITS = {
 export const ROOM_CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
 export const AVATAR_OPTIONS = [
-  { id: 'crown', label: 'Royal Crown' },
-  { id: 'tiger', label: 'Bengal Tiger' },
-  { id: 'peacock', label: 'Peacock' },
-  { id: 'lotus', label: 'Golden Lotus' },
-  { id: 'shield', label: 'Sentinel' },
-  { id: 'mask', label: 'Shadow' },
-  { id: 'scroll', label: 'Scholar' },
-  { id: 'diya', label: 'Temple Diya' },
+  { id: 'friend_braids', label: 'Asha' },
+  { id: 'friend_beanie', label: 'Rohan' },
+  { id: 'friend_bob', label: 'Meera' },
+  { id: 'friend_beard', label: 'Vikram' },
+  { id: 'lion_cub', label: 'Simha Cub' },
+  { id: 'tiger_cub', label: 'Sheru Cub' },
+  { id: 'peacock_royal', label: 'Mayur' },
+  { id: 'monkey_detective', label: 'Detective Kapi' },
+  { id: 'arcade_skater', label: 'Skater Dev' },
+  { id: 'arcade_scholar', label: 'Scholar Kavya' },
+  { id: 'arcade_dancer', label: 'Festival Tara' },
+  { id: 'arcade_guard', label: 'Darban' },
+  { id: 'fantasy_ninja', label: 'Shadow Spy' },
+  { id: 'fantasy_mage', label: 'Royal Mage' },
+  { id: 'fantasy_sun', label: 'Surya Spirit' },
+  { id: 'fantasy_owl', label: 'Wise Owl' },
 ] as const;
 
 export type AvatarId = (typeof AVATAR_OPTIONS)[number]['id'];
@@ -43,13 +52,13 @@ export const AVATAR_COLORS = [
 export type AvatarColor = (typeof AVATAR_COLORS)[number];
 
 export const PRESET_CHAT_PHRASES = [
+  { id: 'ITS_YOU', labelKey: 'chat.itsYou', defaultText: "It's you!" },
+  { id: 'NOT_ME', labelKey: 'chat.notMe', defaultText: 'Not me!' },
+  { id: 'TRUST_ME', labelKey: 'chat.trustMe', defaultText: 'Trust me' },
+  { id: 'SUSPICIOUS', labelKey: 'chat.suspicious', defaultText: 'Hmm suspicious' },
+  { id: 'GOOD_GUESS', labelKey: 'chat.goodGuess', defaultText: 'Good guess!' },
+  { id: 'NICE_ROUND', labelKey: 'chat.niceRound', defaultText: 'Nice round!' },
   { id: 'NAMASTE', labelKey: 'chat.namaste', defaultText: 'Namaste everyone!' },
-  { id: 'SUSPICIOUS', labelKey: 'chat.suspicious', defaultText: 'Looking very suspicious...' },
-  { id: 'NOT_ME', labelKey: 'chat.notMe', defaultText: 'I am innocent, trust me!' },
-  { id: 'GOOD_LUCK', labelKey: 'chat.goodLuck', defaultText: 'Good luck, Police!' },
-  { id: 'NICE_CATCH', labelKey: 'chat.niceCatch', defaultText: 'What a catch!' },
-  { id: 'ESCAPED', labelKey: 'chat.escaped', defaultText: 'The Chor slipped away!' },
-  { id: 'HURRY_UP', labelKey: 'chat.hurryUp', defaultText: 'Tick-tock, decide fast!' },
   { id: 'GG', labelKey: 'chat.gg', defaultText: 'Well played!' },
 ] as const;
 

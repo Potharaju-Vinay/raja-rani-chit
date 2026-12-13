@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { PrivateChit, ROLES_CONFIG } from '@rrpc/shared';
-import { TranslationPack } from '../i18n/translations';
+import { ALL_ROLE_TRANSLATIONS, TranslationPack } from '../i18n/translations';
 
 interface ParchiChitProps {
   chit: PrivateChit | null;
@@ -16,9 +17,14 @@ export function ParchiChit({
   onToggleReveal,
   t,
 }: ParchiChitProps) {
+  const [imgLoaded, setImgLoaded] = useState(false);
   if (!chit) return null;
+
   const roleDef = ROLES_CONFIG[chit.roleId];
-  const roleLabel = t.roles[chit.roleId];
+  const roleSlug = chit.roleId.toLowerCase();
+  const enName = ALL_ROLE_TRANSLATIONS.en[chit.roleId];
+  const teName = ALL_ROLE_TRANSLATIONS.te[chit.roleId];
+  const hiName = ALL_ROLE_TRANSLATIONS.hi[chit.roleId];
 
   return (
     <section className={`parchi-dock ${compact ? 'is-compact' : ''}`} aria-label={t.yourParchi}>
@@ -43,22 +49,43 @@ export function ParchiChit({
       >
         <div className="parchi-inner">
           <div className="parchi-face parchi-front">
-            <div className="wax-seal" aria-hidden="true">
-              🔱
-            </div>
+            <img
+              src="/assets/brand/logo-emblem-256.webp"
+              alt=""
+              className="parchi-seal-img"
+              width={40}
+              height={40}
+              aria-hidden="true"
+            />
             <span className="parchi-prompt">{t.tapToReveal}</span>
           </div>
 
-          <div className="parchi-face parchi-back">
-            <span className="parchi-role-emoji" aria-hidden="true">
-              {roleDef.emoji}
-            </span>
-            <strong className="parchi-role-name" data-testid="my-role-name">
-              {roleLabel}
-            </strong>
-            <span className="parchi-role-pts">
-              {roleDef.points} {t.pointsSuffix}
-            </span>
+          <div className="parchi-face parchi-back role-card-frame">
+            <div className="card-shine-overlay" aria-hidden="true" />
+            <div className={`role-portrait-box ${!imgLoaded ? 'is-skeleton' : ''}`}>
+              <img
+                src={`/assets/roles/${roleSlug}-256.webp`}
+                srcSet={`/assets/roles/${roleSlug}-256.webp 256w, /assets/roles/${roleSlug}-512.webp 512w`}
+                sizes="96px"
+                alt={t.roles[chit.roleId]}
+                className={`role-portrait-img ${revealed ? 'is-zoomed' : ''}`}
+                loading="lazy"
+                decoding="async"
+                onLoad={() => setImgLoaded(true)}
+                data-testid="my-role-portrait"
+              />
+            </div>
+            <div className="role-card-meta">
+              <strong className="parchi-role-name" data-testid="my-role-name">
+                {t.roles[chit.roleId]}
+              </strong>
+              <span className="trilingual-sub">
+                {enName} • {teName} • {hiName}
+              </span>
+              <span className="parchi-role-pts">
+                {roleDef.points} {t.pointsSuffix}
+              </span>
+            </div>
           </div>
         </div>
       </button>

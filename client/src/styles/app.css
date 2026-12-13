@@ -84,6 +84,74 @@ body {
   margin: 0 auto;
 }
 
+/* Tap to Start Splash Gate */
+.splash-gate-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: radial-gradient(circle at top center, rgba(245, 158, 11, 0.2), rgba(20, 4, 8, 0.94));
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.splash-gate-card {
+  width: min(410px, 100%);
+  background: var(--surface);
+  border: 2.5px solid var(--border-gold);
+  border-radius: 24px;
+  padding: 1.5rem 1.25rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  animation: popIn 0.3s ease-out;
+}
+
+.splash-logo-img {
+  border-radius: 24px;
+  border: 2px solid var(--border-gold);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.splash-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+}
+
+.splash-sub {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+}
+
+.splash-tip {
+  margin-top: 0.25rem;
+  text-align: left;
+  width: 100%;
+}
+
+.splash-start-btn {
+  width: 100%;
+  margin-top: 0.35rem;
+}
+
+.brand-logo-img {
+  border-radius: 12px;
+  border: 1.5px solid var(--border-gold);
+  flex-shrink: 0;
+}
+
+.hud-mini-logo {
+  border-radius: 8px;
+  border: 1px solid var(--border-gold);
+  flex-shrink: 0;
+}
+
 .splash-strip {
   display: flex;
   align-items: center;
@@ -371,16 +439,33 @@ body {
   background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.35), transparent 55%),
     var(--avatar-bg, #d97706);
   color: #ffffff;
-  border: 2px solid rgba(255, 255, 255, 0.82);
+  border: 2px solid rgba(255, 255, 255, 0.85);
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.24);
   flex-shrink: 0;
   overflow: visible;
 }
 
-.avatar-svg {
-  width: 84%;
-  height: 84%;
+.avatar-img {
+  width: 92%;
+  height: 92%;
+  border-radius: 50%;
+  object-fit: cover;
   display: block;
+}
+
+.is-skeleton {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.14) 25%, rgba(255, 255, 255, 0.32) 50%, rgba(255, 255, 255, 0.14) 75%);
+  background-size: 200% 100%;
+  animation: shimmerSkeleton 1.2s linear infinite;
+}
+
+@keyframes shimmerSkeleton {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
 }
 
 .avatar-sm {
@@ -792,6 +877,250 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.role-chip-illustrated {
+  gap: 0.45rem;
+}
+
+.role-chip-img {
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.role-chip-labels {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.role-chip-labels small {
+  font-size: 0.66rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stage-role-thumb {
+  border-radius: 14px;
+  border: 2px solid var(--border-gold);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+}
+
+/* Illustrated Role Chit Card + Shine + Zoom */
+.parchi-seal-img {
+  border-radius: 10px;
+}
+
+.role-card-frame {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--surface-card), color-mix(in srgb, var(--role-accent, #b45309) 18%, var(--surface-card)));
+  padding: 0.35rem 0.6rem;
+  gap: 0.6rem;
+  flex-direction: row !important;
+  justify-content: flex-start !important;
+}
+
+.card-shine-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.35) 50%, transparent 65%);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+
+.parchi-card.is-revealed .card-shine-overlay {
+  animation: cardShine 1.4s ease-out 0.2s 1;
+}
+
+@keyframes cardShine {
+  to {
+    transform: translateX(130%);
+  }
+}
+
+.role-portrait-box {
+  width: 60px;
+  height: 60px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid var(--role-accent, var(--accent));
+  flex-shrink: 0;
+}
+
+.role-portrait-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.role-portrait-img.is-zoomed {
+  transform: scale(1.08);
+}
+
+.role-card-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  min-width: 0;
+}
+
+.trilingual-sub {
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Chor Caught / Escaped Spotlight Card */
+.chor-spotlight-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 14px;
+  background: var(--surface-alt);
+  border: 2px solid var(--border-gold);
+  text-align: left;
+}
+
+.chor-spotlight-card.is-caught {
+  border-color: #16a34a;
+}
+
+.chor-spotlight-card.is-escaped {
+  border-color: #dc2626;
+  animation: pulseAccused 0.65s ease-in-out 3 alternate;
+}
+
+.chor-portrait-wrap {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 12px;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 2px solid #4c1d95;
+}
+
+.chor-spotlight-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.verdict-stamp {
+  position: absolute;
+  bottom: 2px;
+  left: 2px;
+  right: 2px;
+  text-align: center;
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  padding: 0.12rem 0.2rem;
+  border-radius: 4px;
+  color: #fff;
+}
+
+.stamp-caught {
+  background: rgba(22, 163, 74, 0.92);
+}
+
+.stamp-escaped {
+  background: rgba(220, 38, 38, 0.92);
+}
+
+.chor-spotlight-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.chor-role-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.chor-player-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+/* Typed Chat, Player Mute & Hunt Overlay */
+.social-head,
+.drawer-head-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.typed-chat-form {
+  display: flex;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+
+.typed-chat-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0.35rem 0.6rem;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-gold);
+  background: var(--surface-card);
+  color: var(--ink);
+  font-size: 0.84rem;
+}
+
+.chat-disabled-note {
+  margin: 0.45rem 0 0;
+  font-size: 0.76rem;
+}
+
+.chat-line {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.mute-player-btn {
+  border: none;
+  background: var(--surface-alt);
+  border-radius: 6px;
+  padding: 0.12rem 0.3rem;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.mute-player-btn.is-muted {
+  background: #fee2e2;
+}
+
+.chat-floating-drawer.is-hunt-compact {
+  bottom: 11.5rem;
+  padding: 0.55rem;
+}
+
+.chat-overlay-hunt {
+  padding: 0.65rem;
+}
+
+.chat-overlay-hunt .preset-phrases {
+  max-height: 68px;
+  overflow-y: auto;
 }
 
 /* Compact Parchi Variant */

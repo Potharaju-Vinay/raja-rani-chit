@@ -308,7 +308,7 @@ describe('Socket.IO Full Game Integration Tests', () => {
 
     const createRes = await emitAck<JoinSuccessPayload>(clients[0].socket, 'room:create', {
       playerName: 'RematchHost',
-      avatarId: 'tiger',
+      avatarId: 'tiger_cub',
       avatarColor: '#db2777',
       maxPlayers: 5,
       totalRounds: 1,
@@ -338,7 +338,7 @@ describe('Socket.IO Full Game Integration Tests', () => {
     expect(lobbyState.players).toHaveLength(5);
     expect(lobbyState.currentRound).toBe(0);
     expect(lobbyState.players.every((p) => p.score === 0)).toBe(true);
-    expect(lobbyState.players[0].avatarId).toBe('tiger');
+    expect(lobbyState.players[0].avatarId).toBe('tiger_cub');
   });
 
   it('enforces exact 30-second server Police guess timer using fake timers', async () => {
@@ -398,5 +398,81 @@ describe('Socket.IO Full Game Integration Tests', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('supports typed chat, duplicate/profanity blocking, and host typed-chat toggle', async () => {
+    const { url } = await bootTestServer();
+    const clients = await Promise.all(Array.from({ length: 2 }, () => connectClient(url)));
+    const hostMessages: Array<{ kind: string; text?: string }> = [];
+    clients[0].socket.on('chat:message', (m) => hostMessages.push(m));
+
+    const hostRes = await emitAck<JoinSuccessPayload>(clients[0].socket, 'room:create', {
+      playerName: 'ChatHost',
+      avatarId: 'lion_cub',
+      avatarColor: '#d97706',
+      maxPlayers: 5,
+      totalRounds: 1,
+    });
+    const roomCode = hostRes.data!.roomCode;
+
+    await emitAck(clients[1].socket, 'room:join', {
+      roomCode,
+      playerName: 'ChatGuest',
+      avatarId: 'tiger_cub',
+      avatarColor: '#2563eb',
+    });
+
+    // Valid typed chat (with link stripped)
+    const okMsg = await emitAck(clients[1].socket, 'chat:typed', {
+      roomCode,
+      text: 'Hello court https://spam.example.com!',
+    });
+    expect(okMsg.ok).toBe(true);
+
+    // Duplicate message blocked
+    const dupMsg = await emitAck(clients[1].socket, 'chat:typed', {
+      roomCode,
+      text: 'Hello court',
+    });
+    // Either duplicate or 1s rate limit blocks immediate repeat
+    expect(dupMsg.ok).toBe(false);
+
+    // Wait 1.05s then verify profanity is blocked
+    await new Promise((r) => setTimeout(r, 1050));
+    const profanityMsg = await emitAck(clients[1].socket, 'chat:typed', {
+      roomCode,
+      text: 'you are an idiot',
+    });
+    expect(profanityMsg.ok).toBe(false);
+    expect(profanityMsg.error?.code).toBe('PROFANITY_BLOCKED');
+
+    // Non-host cannot toggle typed chat
+    const guestToggle = await emitAck(clients[1].socket, 'room:toggle_typed_chat', {
+      roomCode,
+      enabled: false,
+    });
+    expect(guestToggle.ok).toBe(false);
+    expect(guestToggle.error?.code).toBe('NOT_HOST');
+
+    // Host disables typed chat -> typed chat rejected while preset chat still works
+    const hostToggle = await emitAck(clients[0].socket, 'room:toggle_typed_chat', {
+      roomCode,
+      enabled: false,
+    });
+    expect(hostToggle.ok).toBe(true);
+
+    const blockedAfterToggle = await emitAck(clients[1].socket, 'chat:typed', {
+      roomCode,
+      text: 'Can I still type?',
+    });
+    expect(blockedAfterToggle.ok).toBe(false);
+    expect(blockedAfterToggle.error?.code).toBe('TYPED_CHAT_DISABLED');
+
+    const presetStillWorks = await emitAck(clients[1].socket, 'chat:preset', {
+      roomCode,
+      phraseId: 'ITS_YOU',
+    });
+    expect(presetStillWorks.ok).toBe(true);
+    expect(hostMessages.some((m) => m.kind === 'typed' && m.text === 'Hello court')).toBe(true);
   });
 });

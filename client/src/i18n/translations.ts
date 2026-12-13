@@ -1,8 +1,43 @@
 import { AchievementId, PresetChatId, RoleId, SupportedLanguage, ThemeId } from '@rrpc/shared';
 
+export const ALL_ROLE_TRANSLATIONS: Record<SupportedLanguage, Record<RoleId, string>> = {
+  en: {
+    RAJA: 'Raja',
+    RANI: 'Rani',
+    MANTRI: 'Mantri',
+    SENAPATI: 'Senapati',
+    VAIDYA: 'Vaidya',
+    POLICE: 'Police',
+    SEVAK: 'Sevak',
+    CHOR: 'Chor',
+  },
+  te: {
+    RAJA: 'రాజా',
+    RANI: 'రాణి',
+    MANTRI: 'మంత్రి',
+    SENAPATI: 'సేనాపతి',
+    VAIDYA: 'వైద్యుడు',
+    POLICE: 'పోలీసు',
+    SEVAK: 'సేవకుడు',
+    CHOR: 'దొంగ',
+  },
+  hi: {
+    RAJA: 'राजा',
+    RANI: 'रानी',
+    MANTRI: 'मंत्री',
+    SENAPATI: 'सेनापति',
+    VAIDYA: 'वैद्य',
+    POLICE: 'पुलिस',
+    SEVAK: 'सेवक',
+    CHOR: 'चोर',
+  },
+};
+
 export interface TranslationPack {
   appTitle: string;
   appSubtitle: string;
+  tapToStart: string;
+  tapToStartSub: string;
   createRoom: string;
   joinRoom: string;
   practiceSolo: string;
@@ -49,6 +84,8 @@ export interface TranslationPack {
   suspenseDesc: string;
   chorCaught: string;
   chorEscaped: string;
+  caughtStamp: string;
+  escapedStamp: string;
   timedOutNote: string;
   roundMvp: string;
   clutchCatch: string;
@@ -65,7 +102,8 @@ export interface TranslationPack {
   unmuteSound: string;
   musicOn: string;
   musicOff: string;
-  volumeLabel: string;
+  musicVolumeLabel: string;
+  effectsVolumeLabel: string;
   hapticsLabel: string;
   reduceMotion: string;
   themeLabel: string;
@@ -76,6 +114,13 @@ export interface TranslationPack {
   youBadge: string;
   pointsSuffix: string;
   quickChat: string;
+  typedChatPlaceholder: string;
+  sendBtn: string;
+  typedChatOn: string;
+  typedChatOff: string;
+  typedChatDisabledNote: string;
+  mutePlayer: string;
+  unmutePlayer: string;
   howToPlay: string;
   rulesSummary: string;
   guideSteps: Array<{ icon: string; title: string; desc: string }>;
@@ -91,8 +136,10 @@ export interface TranslationPack {
 
 export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
   en: {
-    appTitle: 'Raja Rani Police Chor',
+    appTitle: 'Raja Rani Chit',
     appSubtitle: 'Royal Court Arcade • Parchi Chit Game',
+    tapToStart: 'Tap to Start',
+    tapToStartSub: 'Enter the Royal Darbar with music & sound',
     createRoom: 'Create Room',
     joinRoom: 'Join Room',
     practiceSolo: 'Practice vs Bots',
@@ -139,6 +186,8 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
     suspenseDesc: 'Drum roll... Is the accused truly the Chor?',
     chorCaught: 'Caught Red-Handed!',
     chorEscaped: 'The Chor Escaped!',
+    caughtStamp: 'CAUGHT!',
+    escapedStamp: 'ESCAPED!',
     timedOutNote: 'Time ran out! The Chor slipped into the shadows.',
     roundMvp: 'Round MVP',
     clutchCatch: 'Sharp Detective',
@@ -155,7 +204,8 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
     unmuteSound: 'Unmute Audio',
     musicOn: 'Music On',
     musicOff: 'Music Off',
-    volumeLabel: 'Master Volume',
+    musicVolumeLabel: 'Music Volume',
+    effectsVolumeLabel: 'Effects Volume',
     hapticsLabel: 'Mobile Vibration (Haptics)',
     reduceMotion: 'Reduce Motion',
     themeLabel: 'Court Theme',
@@ -165,7 +215,14 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
     offlineBadge: 'Offline',
     youBadge: 'You',
     pointsSuffix: 'pts',
-    quickChat: 'Quick Phrases',
+    quickChat: 'Court Chat',
+    typedChatPlaceholder: 'Type a message (max 120 chars)...',
+    sendBtn: 'Send',
+    typedChatOn: 'Typed Chat: On',
+    typedChatOff: 'Typed Chat: Off',
+    typedChatDisabledNote: 'Quick phrases only (host disabled typed chat)',
+    mutePlayer: 'Mute player',
+    unmutePlayer: 'Unmute player',
     howToPlay: 'Court Rules',
     rulesSummary:
       'Every round, folded paper chits are shuffled and dealt secretly. Raja & Police reveal themselves under the spotlight. Police gets 30 seconds to catch the Chor (+500 pts). If Police misses or time runs out, the Chor steals the 500 pts!',
@@ -188,16 +245,17 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
       {
         icon: '🏆',
         title: '4. Score & Crown Winners',
-        desc: 'Correct catch = Police +500, Chor 0. Wrong guess or timeout = Police 0, Chor steals +500! Highest total after all rounds wins.',
+        desc: 'Correct catch = Police +500, Chor 0. Wrong guess or timeout = Police 0, Chor steals +500! Highest total wins.',
       },
     ],
-    scoringRuleBox: 'Tip for beginners: Raja, Rani, Mantri, Senapati, Vaidya & Sevak always keep their role points—only Police and Chor battle for the 500 pts!',
+    scoringRuleBox:
+      'Tip for beginners: Raja, Rani, Mantri, Senapati, Vaidya & Sevak always keep their role points—only Police and Chor battle for the 500 pts!',
     closeLabel: 'Got it!',
     loadingTipLabel: 'Court Tip',
     tips: [
       'Tap your Parchi chit anytime to peek or fold it away from nearby players.',
-      'Watch who sends nervous emojis when the Police spotlight turns on!',
-      'In the final 10 seconds, the countdown ring pulses faster with a heartbeat.',
+      'Watch who sends nervous reactions when the Police spotlight turns on!',
+      'In the final 10 seconds, the music shifts into tense mode with countdown beeps.',
       'Switch between Classic Parchi, Neon Royal, and Dark Mode in Settings.',
     ],
     themes: {
@@ -205,24 +263,15 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
       neon: 'Neon Royal',
       dark: 'Dark Mode',
     },
-    roles: {
-      RAJA: 'Raja',
-      RANI: 'Rani',
-      MANTRI: 'Mantri',
-      SENAPATI: 'Senapati',
-      VAIDYA: 'Vaidya',
-      POLICE: 'Police',
-      SEVAK: 'Sevak',
-      CHOR: 'Chor',
-    },
+    roles: ALL_ROLE_TRANSLATIONS.en,
     chat: {
+      ITS_YOU: "It's you!",
+      NOT_ME: 'Not me!',
+      TRUST_ME: 'Trust me',
+      SUSPICIOUS: 'Hmm suspicious',
+      GOOD_GUESS: 'Good guess!',
+      NICE_ROUND: 'Nice round!',
       NAMASTE: 'Namaste everyone!',
-      SUSPICIOUS: 'Looking very suspicious...',
-      NOT_ME: 'I am innocent, trust me!',
-      GOOD_LUCK: 'Good luck, Police!',
-      NICE_CATCH: 'What a catch!',
-      ESCAPED: 'The Chor slipped away!',
-      HURRY_UP: 'Tick-tock, decide fast!',
       GG: 'Well played!',
     },
     achievements: {
@@ -232,8 +281,10 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
     },
   },
   te: {
-    appTitle: 'రాజా రాణి పోలీసు దొంగ',
+    appTitle: 'రాజా రాణి చిట్',
     appSubtitle: 'మన చిన్ననాటి చీటీల ఆట',
+    tapToStart: 'ప్రారంభించడానికి నొక్కండి',
+    tapToStartSub: 'సంగీతం & సౌండ్‌లతో రాజ దర్బార్‌లోకి ప్రవేశించండి',
     createRoom: 'కొత్త గది',
     joinRoom: 'చేరండి',
     practiceSolo: 'బాట్‌లతో ప్రాక్టీస్',
@@ -280,6 +331,8 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
     suspenseDesc: 'డ్రమ్ రోల్... నిజమైన దొంగ ఎవరు?',
     chorCaught: 'దొంగ దొరికిపోయాడు!',
     chorEscaped: 'దొంగ తప్పించుకున్నాడు!',
+    caughtStamp: 'దొరికాడు!',
+    escapedStamp: 'తప్పించుకున్నాడు!',
     timedOutNote: 'సమయం ముగిసింది! దొంగ చీకట్లో జారుకున్నాడు.',
     roundMvp: 'రౌండ్ MVP',
     clutchCatch: 'చాకచక్య పోలీసు',
@@ -296,7 +349,8 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
     unmuteSound: 'సౌండ్ ఆన్',
     musicOn: 'సంగీతం ఆన్',
     musicOff: 'సంగీతం ఆఫ్',
-    volumeLabel: 'వాల్యూమ్',
+    musicVolumeLabel: 'సంగీతం వాల్యూమ్',
+    effectsVolumeLabel: 'సౌండ్ ఎఫెక్ట్స్ వాల్యూమ్',
     hapticsLabel: 'వైబ్రేషన్ (Haptics)',
     reduceMotion: 'యానిమేషన్ తగ్గించు',
     themeLabel: 'థీమ్',
@@ -306,7 +360,14 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
     offlineBadge: 'ఆఫ్‌లైన్',
     youBadge: 'మీరు',
     pointsSuffix: 'పాయింట్లు',
-    quickChat: 'త్వరిత మాటలు',
+    quickChat: 'దర్బార్ చాట్',
+    typedChatPlaceholder: 'సందేశం టైప్ చేయండి (120)...',
+    sendBtn: 'పంపు',
+    typedChatOn: 'టైప్ చాట్: ఆన్',
+    typedChatOff: 'టైప్ చాట్: ఆఫ్',
+    typedChatDisabledNote: 'త్వరిత మాటలు మాత్రమే (హోస్ట్ టైపింగ్ ఆపివేశారు)',
+    mutePlayer: 'మ్యూట్ చేయండి',
+    unmutePlayer: 'అన్‌మ్యూట్ చేయండి',
     howToPlay: 'ఆట నియమాలు',
     rulesSummary:
       'ప్రతి రౌండ్‌లో చీటీలు రహస్యంగా పంచబడతాయి. రాజా మరియు పోలీసు బయటపడతారు. పోలీసు 30 సెకన్లలో దొంగను పట్టుకుంటే 500 పాయింట్లు, తప్పితే ఆ 500 దొంగకు వస్తాయి!',
@@ -324,7 +385,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
       {
         icon: '🕵️',
         title: '3. 30 సెకన్ల దొంగ వేట',
-        desc: 'పోలీసు 30 సెకన్లలో దొంగ ఎవరో గుర్తించాలి. ఎమోజీలు, మాటలతో గమనించి సరైన వారిని పట్టుకోండి!',
+        desc: 'పోలీసు 30 సెకన్లలో దొంగ ఎవరో గుర్తించాలి. ఎమోజీలు, చాట్‌తో గమనించి సరైన వారిని పట్టుకోండి!',
       },
       {
         icon: '🏆',
@@ -332,13 +393,14 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
         desc: 'సరైన పట్టు = పోలీసు +500, దొంగ 0. తప్పితే లేదా సమయం ముగిస్తే దొంగ +500! చివరలో అత్యధిక పాయింట్లు గెలిచినవారు విజేతలు.',
       },
     ],
-    scoringRuleBox: 'కొత్తవారికి సూచన: రాజా, రాణి, మంత్రి, సేనాపతి, వైద్యుడు, సేవకుడు తమ పాయింట్లు ఎప్పుడూ పొందుతారు—500 పాయింట్ల పోటీ పోలీసు & దొంగ మధ్యే!',
+    scoringRuleBox:
+      'కొత్తవారికి సూచన: రాజా, రాణి, మంత్రి, సేనాపతి, వైద్యుడు, సేవకుడు తమ పాయింట్లు ఎప్పుడూ పొందుతారు—500 పాయింట్ల పోటీ పోలీసు & దొంగ మధ్యే!',
     closeLabel: 'అర్థమైంది!',
     loadingTipLabel: 'చిట్కా',
     tips: [
       'పక్కవారు చూడకుండా మీ చీటీని ఎప్పుడైనా మడత పెట్టవచ్చు.',
       'పోలీసు వచ్చినప్పుడు ఎవరు కంగారుపడుతున్నారో గమనించండి!',
-      'చివరి 10 సెకన్లలో హార్ట్‌బీట్ శబ్దం వేగంగా వస్తుంది.',
+      'చివరి 10 సెకన్లలో టెన్షన్ సంగీతం వేగంగా వస్తుంది.',
       'సెట్టింగ్స్‌లో Classic Parchi, Neon Royal, Dark Mode మార్చుకోవచ్చు.',
     ],
     themes: {
@@ -346,24 +408,15 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
       neon: 'నియాన్ రాయల్',
       dark: 'డార్క్ మోడ్',
     },
-    roles: {
-      RAJA: 'రాజా',
-      RANI: 'రాణి',
-      MANTRI: 'మంత్రి',
-      SENAPATI: 'సేనాపతి',
-      VAIDYA: 'వైద్యుడు',
-      POLICE: 'పోలీసు',
-      SEVAK: 'సేవకుడు',
-      CHOR: 'దొంగ',
-    },
+    roles: ALL_ROLE_TRANSLATIONS.te,
     chat: {
+      ITS_YOU: 'నువ్వే దొంగ!',
+      NOT_ME: 'నేను కాదు!',
+      TRUST_ME: 'నన్ను నమ్మండి',
+      SUSPICIOUS: 'అనుమానాస్పదంగా ఉంది',
+      GOOD_GUESS: 'సూపర్ గెస్!',
+      NICE_ROUND: 'మంచి రౌండ్!',
       NAMASTE: 'అందరికీ నమస్కారం!',
-      SUSPICIOUS: 'చాలా అనుమానాస్పదంగా ఉంది...',
-      NOT_ME: 'నేను కాదు, నమ్మండి!',
-      GOOD_LUCK: 'ఆల్ ది బెస్ట్ పోలీసు!',
-      NICE_CATCH: 'భలే పట్టుకున్నావ్!',
-      ESCAPED: 'దొంగ తప్పించుకున్నాడు!',
-      HURRY_UP: 'త్వరగా నిర్ణయించండి!',
       GG: 'చాలా బాగా ఆడారు!',
     },
     achievements: {
@@ -373,8 +426,10 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
     },
   },
   hi: {
-    appTitle: 'राजा रानी पुलिस चोर',
+    appTitle: 'राजा रानी चिट',
     appSubtitle: 'बचपन की यादों वाला शाही पर्ची खेल',
+    tapToStart: 'शुरू करने के लिए टैप करें',
+    tapToStartSub: 'संगीत और ध्वनि के साथ शाही दरबार में प्रवेश करें',
     createRoom: 'कमरा बनाएं',
     joinRoom: 'जुड़ें',
     practiceSolo: 'बॉट्स अभ्यास',
@@ -421,6 +476,8 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
     suspenseDesc: 'ड्रम रोल... क्या यही असली चोर है?',
     chorCaught: 'चोर रंगे हाथों पकड़ा गया!',
     chorEscaped: 'चोर बच निकला!',
+    caughtStamp: 'पकड़ा गया!',
+    escapedStamp: 'बच निकला!',
     timedOutNote: 'समय समाप्त! चोर अंधेरे में भाग गया।',
     roundMvp: 'राउंड MVP',
     clutchCatch: 'तेजतर्रार पुलिस',
@@ -437,7 +494,8 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
     unmuteSound: 'आवाज़ चालू',
     musicOn: 'संगीत चालू',
     musicOff: 'संगीत बंद',
-    volumeLabel: 'वॉल्यूम',
+    musicVolumeLabel: 'संगीत वॉल्यूम',
+    effectsVolumeLabel: 'इफेक्ट्स वॉल्यूम',
     hapticsLabel: 'मोबाइल वाइब्रेशन',
     reduceMotion: 'एनीमेशन कम करें',
     themeLabel: 'दरबार थीम',
@@ -447,7 +505,14 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
     offlineBadge: 'ऑफ़लाइन',
     youBadge: 'आप',
     pointsSuffix: 'अंक',
-    quickChat: 'त्वरित संदेश',
+    quickChat: 'दरबार चैट',
+    typedChatPlaceholder: 'संदेश लिखें (अधिकतम 120)...',
+    sendBtn: 'भेजें',
+    typedChatOn: 'टाइप चैट: चालू',
+    typedChatOff: 'टाइप चैट: बंद',
+    typedChatDisabledNote: 'केवल त्वरित संदेश (होस्ट ने टाइपिंग बंद की है)',
+    mutePlayer: 'म्यूट करें',
+    unmutePlayer: 'अनम्यूट करें',
     howToPlay: 'खेल के नियम',
     rulesSummary:
       'हर राउंड में पर्चियाँ गुप्त रूप से बाँटी जाती हैं। राजा और पुलिस सामने आते हैं। पुलिस के पास चोर पकड़ने के लिए 30 सेकंड होते हैं (+500 अंक), वरना चोर 500 अंक ले जाता है!',
@@ -465,7 +530,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
       {
         icon: '🕵️',
         title: '3. 30 सेकंड की चोर खोज',
-        desc: 'पुलिस के पास 30 सेकंड हैं असली चोर (0 अंक) को पहचानने के लिए। इमोजी और रिएक्शन पर ध्यान दें!',
+        desc: 'पुलिस के पास 30 सेकंड हैं असली चोर (0 अंक) को पहचानने के लिए। इमोजी और चैट पर ध्यान दें!',
       },
       {
         icon: '🏆',
@@ -473,13 +538,14 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
         desc: 'सही पकड़ = पुलिस +500, चोर 0। गलत या टाइमआउट = पुलिस 0, चोर +500! सभी राउंड के बाद टॉप 3 पोडियम पर आते हैं।',
       },
     ],
-    scoringRuleBox: 'नए खिलाड़ियों के लिए टिप: राजा, रानी, मंत्री, सेनापति, वैद्य और सेवक को हमेशा अपने रोल के अंक मिलते हैं—500 अंकों की जंग सिर्फ पुलिस और चोर के बीच होती है!',
+    scoringRuleBox:
+      'नए खिलाड़ियों के लिए टिप: राजा, रानी, मंत्री, सेनापति, वैद्य और सेवक को हमेशा अपने रोल के अंक मिलते हैं—500 अंकों की जंग सिर्फ पुलिस और चोर के बीच होती है!',
     closeLabel: 'समझ गया!',
     loadingTipLabel: 'दरबार टिप',
     tips: [
       'आस-पास के लोगों से बचाने के लिए अपनी पर्ची कभी भी छिपा सकते हैं।',
       'पुलिस आते ही सबसे ज़्यादा घबराने वाले खिलाड़ी पर नज़र रखें!',
-      'आखिरी 10 सेकंड में दिल की धड़कन और रंग तेज हो जाता है।',
+      'आखिरी 10 सेकंड में टेंशन संगीत और बीप शुरू हो जाते हैं।',
       'सेटिंग्स में Classic Parchi, Neon Royal और Dark Mode बदलें।',
     ],
     themes: {
@@ -487,24 +553,15 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
       neon: 'नियॉन रॉयल',
       dark: 'डार्क मोड',
     },
-    roles: {
-      RAJA: 'राजा',
-      RANI: 'रानी',
-      MANTRI: 'मंत्री',
-      SENAPATI: 'सेनापति',
-      VAIDYA: 'वैद्य',
-      POLICE: 'पुलिस',
-      SEVAK: 'सेवक',
-      CHOR: 'चोर',
-    },
+    roles: ALL_ROLE_TRANSLATIONS.hi,
     chat: {
+      ITS_YOU: 'तुम ही हो!',
+      NOT_ME: 'मैं नहीं!',
+      TRUST_ME: 'भरोसा करो',
+      SUSPICIOUS: 'बहुत संदिग्ध...',
+      GOOD_GUESS: 'शानदार अंदाज़ा!',
+      NICE_ROUND: 'बढ़िया राउंड!',
       NAMASTE: 'सभी को नमस्ते!',
-      SUSPICIOUS: 'बहुत संदिग्ध लग रहे हैं...',
-      NOT_ME: 'मैं निर्दोष हूँ, विश्वास करो!',
-      GOOD_LUCK: 'शुभकामनाएं, पुलिस!',
-      NICE_CATCH: 'क्या शानदार पकड़ है!',
-      ESCAPED: 'चोर चकमा देकर भाग गया!',
-      HURRY_UP: 'जल्दी फैसला करो!',
       GG: 'बहुत बढ़िया खेले!',
     },
     achievements: {

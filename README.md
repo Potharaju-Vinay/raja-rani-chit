@@ -1,25 +1,30 @@
-# Raja Rani Police Chor — Royal Court Arcade
+![Raja Rani Chit Banner](client/public/assets/brand/github-banner.png)
 
-A production-quality, server-authoritative real-time multiplayer modernisation of the nostalgic Indian chit (`parchi`) game **Raja Rani Police Chor**, built with React, TypeScript, Vite, Express, Socket.IO, and optional Redis horizontal scaling.
+# Raja Rani Chit — Royal Court Arcade
+
+> **🎮 Play Live Online:** **https://raja-rani-chit.onrender.com**  
+> Open the link on any phone, tablet, or laptop — no download or installation needed!
+
+A production-quality, server-authoritative real-time multiplayer modernisation of the nostalgic Indian chit (`parchi`) game **Raja Rani Chit** (Raja Rani Police Chor), built with React, TypeScript, Vite, Express, Socket.IO, Howler.js, and optional Redis horizontal scaling.
 
 ---
 
 ## How to Play
 
-1. **Create or Join a Court**: One player creates a room (5–8 players, 1–20 rounds), picks an original avatar & colour, and shares the **6-character room code**, link, or **QR code** (including local Wi-Fi LAN link). Solo players can choose **Practice vs Bots**.
-2. **Deal the Chits**: Roles are shuffled on the server with `crypto.randomInt`. Every player privately sees only their own folded paper chit (`parchi`). Tap to unfold or hide it anytime.
+1. **Tap to Start & Pick Your Character**: Enter the court from the splash screen to start background music, pick from **16 original illustrated avatars** + colour swatches, and create or join a 5–8 player room (or play **Practice vs Bots**).
+2. **Deal the Chits**: Roles are shuffled on the server with `crypto.randomInt`. Every player privately sees only their own folded paper chit (`parchi`) featuring an **illustrated character portrait** with trilingual labels (English, Telugu, Hindi). Tap to unfold or hide it anytime.
 3. **Raja & Police Spotlight**: The **Raja** (`2000 pts`) and **Police** (`500 pts`) reveal themselves to the court. All other roles stay secret.
-4. **30-Second Detective Hunt**: Police has **30 seconds** (configurable via `GAME_LIMITS.POLICE_GUESS_SECONDS`) to spot and accuse the **Chor**:
+4. **30-Second Detective Hunt**: Police has **30 seconds** (`GAME_LIMITS.POLICE_GUESS_SECONDS`) to spot and accuse the **Chor**:
    - **Correct guess**: Police gets `500`, Chor gets `0`, everyone else earns their role points.
    - **Wrong guess or timeout**: Police gets `0`, Chor steals `500`, everyone else earns their role points.
-5. **Leaderboard & 3-Stage Podium**: Scores animate after every round with a Round MVP badge. After the final round, a 3-stage animated podium crowns 1st, 2nd, and 3rd place (with fair shared ranks for ties), awards achievements (`Master Detective`, `Slippery Chor`, `Lucky Raja`), and lets the host start a **Play Again** rematch in the same room or share a downloadable PNG result card.
+5. **Chor Spotlight, Leaderboard & 3-Stage Podium**: Every round ends with a large Chor card showing **"CAUGHT!"** or **"ESCAPED!"** along with the player's avatar and name. After the final round, a 3-stage animated podium crowns 1st, 2nd, and 3rd place (with fair shared ranks for ties), awards achievements, and lets the host start a **Play Again** rematch or share a PNG result card.
 
-### Visual & Audio Polish
-- **3 Themes**: Classic Parchi, Neon Royal, Dark Mode (switchable in Settings).
-- **3 Languages**: English, Telugu (`తెలుగు`), Hindi (`हिन्दी`).
-- **Adaptive Layouts**: Phone portrait (2-col grid, bottom Parchi dock, mobile guess bottom sheet), tablet/landscape two-panel, and desktop royal round-table view with keyboard navigation (`Tab`, `Enter`, Arrow keys).
-- **Audio & Haptics**: Web Audio synthesized SFX, last-10s heartbeat tension, wrong-guess gasp, ambient folk music, master volume & mute controls, and mobile vibration haptics.
-- **Installable PWA**: Web app manifest + offline shell service worker + Add to Home Screen prompt.
+### Visual, Audio & Chat Features
+- **Zero External Assets**: All WebP portraits, avatars, branding, and compressed MP3 audio tracks/sprites are bundled locally (`'self'`); see [CREDITS.md](CREDITS.md) for full provenance & licensing.
+- **Howler.js Audio System**: Separate looping music for Lobby, Gameplay, and Final-10s Tension + 12-cue SFX sprite + Podium Fanfare, with independent Music & Effects volume sliders, always-visible Mute button, iOS/Chrome autoplay unlock, and automatic pause/resume on tab visibility changes.
+- **Typed Chat + Quick Phrases**: Preset quick-phrase buttons plus typed chat (120-char max, link/HTML stripping, XSS escaping, duplicate prevention, 1/sec & 10/10s rate limits, EN/HI/TE profanity filter, host typed-chat toggle, and per-player local mute).
+- **3 Themes & 3 Languages**: Classic Parchi, Neon Royal, Dark Mode; English, Telugu (`తెలుగు`), Hindi (`हिन्दी`).
+- **Adaptive Layouts & Installable PWA**: Phone portrait (2-col grid, bottom Parchi, guess bottom sheet), tablet two-panel, desktop royal round table, and installable PWA with offline shell.
 
 ---
 

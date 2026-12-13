@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6b1d2f"/>
+      <stop offset="100%" stop-color="#340b15"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <rect x="6" y="6" width="116" height="116" rx="24" fill="none" stroke="url(#gold)" stroke-width="3"/>
+  <!-- Folded Parchment Chit -->
+  <rect x="26" y="62" width="76" height="42" rx="10" fill="#f8ecd4" stroke="#b45309" stroke-width="3"/>
+  <path d="M26 68l38 18 38-18" fill="none" stroke="#caa97e" stroke-width="2.5"/>
+  <!-- Wax Seal -->
+  <circle cx="64" cy="85" r="11" fill="#b91c1c" stroke="#fbbf24" stroke-width="2"/>
+  <circle cx="64" cy="85" r="4" fill="#fde047"/>
+  <!-- Royal Crown -->
+  <path d="M34 56L28 30l20 14 16-20 16 20 20-14-6 26z" fill="url(#gold)" stroke="#78350f" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="33" y="54" width="62" height="8" rx="3" fill="#b45309" stroke="#fef08a" stroke-width="1.2"/>
+  <circle cx="64" cy="24" r="4" fill="#ef4444" stroke="#fff" stroke-width="1.2"/>
+</svg>

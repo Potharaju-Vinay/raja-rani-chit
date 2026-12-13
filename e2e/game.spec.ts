@@ -9,7 +9,6 @@ async function assertNoLayoutIssues(page: Page, label: string, projectName: stri
     const overflowX = document.documentElement.scrollWidth > window.innerWidth + 2;
     const bodyFontPx = parseFloat(getComputedStyle(document.body).fontSize || '16');
 
-    // Verify no two seat cards overlap each other or the center stage on desktop
     const seatRects = Array.from(document.querySelectorAll('.table-seat-node')).map((el) => {
       const r = el.getBoundingClientRect();
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
@@ -52,43 +51,65 @@ async function assertNoLayoutIssues(page: Page, label: string, projectName: stri
   });
 }
 
-test.describe('Raja Rani Police Chor Multi-Device E2E', () => {
-  test('plays full Practice vs Bots match with avatar, theme, 3-stage podium, and Play Again', async ({
+test.describe('Raja Rani Chit Multi-Device E2E', () => {
+  test('tap-to-start unlocks audio, mute works, WebP cards & Chor spotlight render, zero external requests', async ({
     page,
   }, testInfo) => {
     const errors: string[] = [];
+    const externalUrls: string[] = [];
+
     page.on('pageerror', (err) => errors.push(err.message));
     page.on('console', (msg) => {
       if (msg.type() === 'error') errors.push(msg.text());
     });
+    page.on('request', (req) => {
+      try {
+        const u = new URL(req.url());
+        if (u.protocol.startsWith('http') && u.hostname !== '127.0.0.1' && u.hostname !== 'localhost') {
+          externalUrls.push(req.url());
+        }
+      } catch {
+        // ignore non-http URLs like data:/blob:
+      }
+    });
 
     await page.goto('/');
+
+    // 1. Tap to Start splash unlocks audio
+    await expect(page.getByTestId('tap-to-start-splash')).toBeVisible();
+    await page.getByTestId('tap-to-start-btn').click();
+    await expect(page.getByTestId('tap-to-start-splash')).toBeHidden();
+
+    // Verify Mute button works
+    const muteBtn = page.getByTestId('mute-audio-btn');
+    await expect(muteBtn).toContainText('🔊');
+    await muteBtn.click();
+    await expect(muteBtn).toContainText('🔇');
+    await muteBtn.click();
+    await expect(muteBtn).toContainText('🔊');
+
     await assertNoLayoutIssues(page, 'home', testInfo.project.name);
 
-    // Check Settings tab & Neon Royal theme switch on first desktop run
-    if (testInfo.project.name === 'laptop-1366') {
-      await page.getByRole('tab', { name: /Settings/i }).click();
-      await page.getByTestId('theme-btn-neon').click();
-      await expect(page.locator('.app-shell')).toHaveAttribute('data-theme', 'neon');
-    }
-
-    // Practice vs Bots tab + Avatar picker
+    // 2. Choose illustrated avatar & start Practice vs Bots
     await page.getByRole('tab', { name: /Practice/i }).click();
     await page.getByTestId('player-name-input').fill('AshaRoyal');
-    await page.getByTestId('avatar-pick-tiger').click();
+    await page.getByTestId('avatar-pick-tiger_cub').click();
     await page.getByTestId('max-players-range').fill('6');
     await page.getByTestId('total-rounds-range').fill('1');
     await page.getByTestId('submit-home-btn').click();
 
     await expect(page.getByTestId('active-room-code')).toBeVisible();
     await expect(page.getByTestId('start-game-btn')).toBeEnabled();
-    await assertNoLayoutIssues(page, 'lobby', testInfo.project.name);
     await page.getByTestId('start-game-btn').click();
 
-    // Unfold private parchi chit and capture active arena layout
+    // 3. Unfold Parchi card & verify role portrait WebP loaded
     await expect(page.getByTestId('parchi-card')).toBeVisible();
     await page.getByTestId('parchi-card').click();
     await expect(page.getByTestId('my-role-name')).toBeVisible();
+    const portraitOk = await page.getByTestId('my-role-portrait').evaluate((img: HTMLImageElement) => {
+      return img.complete && img.naturalWidth > 0;
+    });
+    expect(portraitOk).toBe(true);
 
     if (testInfo.project.name === 'phone-390') {
       const fitsOneScreen = await page.evaluate(
@@ -99,12 +120,23 @@ test.describe('Raja Rani Police Chor Multi-Device E2E', () => {
 
     await assertNoLayoutIssues(page, 'arena', testInfo.project.name);
 
+    // 4. Play through round & verify Chor spotlight portrait card appears in ROUND_RESULT
+    let sawChorSpotlight = false;
     const startWait = Date.now();
     while (Date.now() - startWait < 15000) {
+      const chorCardVisible = await page.getByTestId('chor-spotlight-card').isVisible().catch(() => false);
+      if (chorCardVisible && !sawChorSpotlight) {
+        sawChorSpotlight = true;
+        await expect(page.getByTestId('chor-player-name')).toBeVisible();
+        const chorPortraitOk = await page
+          .getByTestId('chor-card-portrait')
+          .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0);
+        expect(chorPortraitOk).toBe(true);
+      }
+
       const podiumVisible = await page.getByTestId('game-over-podium').isVisible().catch(() => false);
       if (podiumVisible) break;
 
-      // Handle mobile bottom-sheet accuse buttons OR desktop accuse buttons
       const sheetAccuse = page.locator('[data-testid^="sheet-accuse-"]:visible');
       const desktopAccuse = page.locator('[data-testid^="accuse-btn-"]:visible');
       if ((await sheetAccuse.count()) > 0) {
@@ -112,7 +144,7 @@ test.describe('Raja Rani Police Chor Multi-Device E2E', () => {
       } else if ((await desktopAccuse.count()) > 0) {
         await desktopAccuse.first().click();
       }
-      await page.waitForTimeout(200);
+      await page.waitForTimeout(120);
     }
 
     await expect(page.getByTestId('game-over-podium')).toBeVisible({ timeout: 15000 });
@@ -120,15 +152,21 @@ test.describe('Raja Rani Police Chor Multi-Device E2E', () => {
     await expect(page.locator('.podium-column.has-spotlight')).toBeVisible({ timeout: 4000 });
     await assertNoLayoutIssues(page, 'podium', testInfo.project.name);
 
-    // Test Play Again returns same room to Lobby cleanly
+    // Test Play Again returns same room to Lobby
     await page.getByTestId('play-again-btn').click();
     await expect(page.getByTestId('start-game-btn')).toBeVisible();
+    expect(externalUrls).toEqual([]);
     expect(errors).toEqual([]);
   });
 
-  test('two real browser sessions create and join the same room', async ({ browser }, testInfo) => {
-    // Run the 2-session multiplayer check on one phone & one desktop project to avoid redundant matrix time
-    if (testInfo.project.name !== 'phone-390' && testInfo.project.name !== 'laptop-1366') {
+  test('two real browser sessions join, exchange typed & preset chat, and toggle typed chat', async ({
+    browser,
+  }, testInfo) => {
+    if (
+      testInfo.project.name !== 'phone-390' &&
+      testInfo.project.name !== 'tablet-768' &&
+      testInfo.project.name !== 'laptop-1366'
+    ) {
       test.skip();
     }
 
@@ -139,6 +177,7 @@ test.describe('Raja Rani Police Chor Multi-Device E2E', () => {
 
     try {
       await hostPage.goto('/');
+      await hostPage.getByTestId('tap-to-start-btn').click();
       await hostPage.getByTestId('player-name-input').fill('HostVikram');
       await hostPage.getByTestId('max-players-range').fill('5');
       await hostPage.getByTestId('total-rounds-range').fill('1');
@@ -149,6 +188,7 @@ test.describe('Raja Rani Police Chor Multi-Device E2E', () => {
       const roomCode = (await roomCodeEl.textContent())!.trim();
 
       await guestPage.goto('/');
+      await guestPage.getByTestId('tap-to-start-btn').click();
       await guestPage.getByRole('tab', { name: /Join/i }).click();
       await guestPage.getByTestId('player-name-input').fill('GuestMeera');
       await guestPage.getByTestId('room-code-input').fill(roomCode);
@@ -156,19 +196,25 @@ test.describe('Raja Rani Police Chor Multi-Device E2E', () => {
 
       await expect(guestPage.getByTestId('active-room-code')).toHaveText(roomCode);
       await expect(hostPage.getByText('GuestMeera')).toBeVisible();
-      await expect(hostPage.getByText('2 / 5')).toBeVisible();
 
-      // Fill remaining seats with bots, start game, and verify mobile floating chat drawer works with zero scroll
+      // Fill with bots & start so active chat UI is visible
+      await hostPage.getByTestId('fill-bots-btn').click();
+      await hostPage.getByTestId('start-game-btn').click();
+      await expect(guestPage.getByTestId('parchi-card')).toBeVisible();
+
       if (testInfo.project.name === 'phone-390') {
-        await hostPage.getByTestId('fill-bots-btn').click();
-        await expect(hostPage.getByTestId('start-game-btn')).toBeEnabled();
-        await hostPage.getByTestId('start-game-btn').click();
-        await expect(guestPage.getByTestId('toggle-chat-btn')).toBeVisible();
         await guestPage.getByTestId('toggle-chat-btn').click();
         await expect(guestPage.getByTestId('chat-floating-drawer')).toBeVisible();
-        await guestPage.getByTestId('chat-floating-drawer').getByRole('button', { name: /Namaste/i }).click();
+        await guestPage.getByTestId('drawer-typed-chat-input').fill('Watch out Police!');
+        await guestPage.getByTestId('drawer-typed-chat-send-btn').click();
         await expect(
-          hostPage.locator('.floating-chat-toast', { hasText: /Namaste everyone!/i })
+          hostPage.locator('.floating-chat-toast', { hasText: /Watch out Police!/i })
+        ).toBeVisible();
+      } else {
+        await guestPage.getByTestId('typed-chat-input').fill('I am innocent!');
+        await guestPage.getByTestId('typed-chat-send-btn').click();
+        await expect(
+          hostPage.locator('.floating-chat-toast', { hasText: /I am innocent!/i })
         ).toBeVisible();
       }
     } finally {

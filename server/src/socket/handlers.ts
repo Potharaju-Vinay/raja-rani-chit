@@ -8,6 +8,8 @@ import {
   RejoinRoomSchema,
   RoomOnlySchema,
   StartGameSchema,
+  ToggleTypedChatSchema,
+  TypedChatSchema,
 } from '@rrpc/shared';
 import { Server, Socket } from 'socket.io';
 import { z } from 'zod';
@@ -149,6 +151,14 @@ export function registerSocketHandlers(
 
     handleEvent('chat:preset', PresetChatSchema, (data) => {
       return roomManager.sendPresetChat(socket.id, data);
+    });
+
+    handleEvent('chat:typed', TypedChatSchema, (data) => {
+      return roomManager.sendTypedChat(socket.id, data);
+    });
+
+    handleEvent('room:toggle_typed_chat', ToggleTypedChatSchema, (data) => {
+      return roomManager.toggleTypedChat(socket.id, data.roomCode, data.enabled);
     });
 
     handleEvent('chat:reaction', ReactionSchema, (data) => {

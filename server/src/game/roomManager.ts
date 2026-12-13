@@ -22,6 +22,8 @@ import {
 import { Server } from 'socket.io';
 import { ServerConfig } from '../config';
 import { log } from '../logger';
+import { containsProfanity } from '../security/profanity';
+import { SocketRateLimiter } from '../security/rateLimiter';
 import {
   assignRoles,
   computeFinalStandings,
@@ -67,8 +69,10 @@ interface RoomInternal {
   totalRounds: number;
   currentRound: number;
   practiceMode: boolean;
+  typedChatEnabled: boolean;
   hostPlayerId: string;
   players: PlayerInternal[];
+  lastTypedMessages: Map<string, string>;
   currentRoles: Map<string, RoleId>;
   rajaPlayerId: string | null;
   policePlayerId: string | null;
@@ -102,7 +106,8 @@ export class RoomManager {
 
   constructor(
     private readonly io: Server,
-    private readonly config: ServerConfig
+    private readonly config: ServerConfig,
+    private readonly rateLimiter?: SocketRateLimiter
   ) {}
 
   public startCleanupSweep(): void {
@@ -179,7 +184,7 @@ export class RoomManager {
       id: hostId,
       token: hostToken,
       name: params.playerName,
-      avatarId: params.avatarId ?? 'crown',
+      avatarId: params.avatarId ?? 'lion_cub',
       avatarColor: params.avatarColor ?? '#d97706',
       socketId,
       seatIndex: 0,
@@ -201,8 +206,10 @@ export class RoomManager {
       totalRounds: params.totalRounds,
       currentRound: 0,
       practiceMode: params.practiceMode,
+      typedChatEnabled: true,
       hostPlayerId: hostId,
       players: [hostPlayer],
+      lastTypedMessages: new Map(),
       currentRoles: new Map(),
       rajaPlayerId: null,
       policePlayerId: null,
@@ -452,6 +459,17 @@ export class RoomManager {
     log('info', 'room_restarted', { roomCode: room.roomCode });
   }
 
+  public toggleTypedChat(socketId: string, roomCode: string, enabled: boolean): PublicRoomState {
+    const { room, player } = this.requirePlayer(socketId, roomCode);
+    if (room.hostPlayerId !== player.id) {
+      throw new GameError('NOT_HOST', 'Only the host can toggle typed chat');
+    }
+    room.typedChatEnabled = enabled;
+    room.lastActivityAt = Date.now();
+    this.broadcastRoomState(room);
+    return this.buildPublicRoomState(room);
+  }
+
   public sendPresetChat(
     socketId: string,
     params: { roomCode: string; phraseId: PresetChatId }
@@ -460,9 +478,54 @@ export class RoomManager {
     room.lastActivityAt = Date.now();
     const payload: ChatBroadcastPayload = {
       id: generateOpaqueId(6),
+      kind: 'preset',
       playerId: player.id,
       playerName: player.name,
+      avatarId: player.avatarId,
+      avatarColor: player.avatarColor,
       phraseId: params.phraseId,
+      timestamp: Date.now(),
+    };
+    this.io.to(room.roomCode).emit('chat:message', payload);
+    return payload;
+  }
+
+  public sendTypedChat(
+    socketId: string,
+    params: { roomCode: string; text: string }
+  ): ChatBroadcastPayload {
+    const { room, player } = this.requirePlayer(socketId, params.roomCode);
+    if (!room.typedChatEnabled) {
+      throw new GameError('TYPED_CHAT_DISABLED', 'Typed chat is disabled by the host');
+    }
+
+    if (this.rateLimiter) {
+      const rate = this.rateLimiter.consumeTypedChat(player.id);
+      if (!rate.ok) {
+        throw new GameError('CHAT_RATE_LIMITED', rate.reason || 'Too many messages');
+      }
+    }
+
+    const prevText = room.lastTypedMessages.get(player.id);
+    if (prevText && prevText.toLowerCase() === params.text.toLowerCase()) {
+      throw new GameError('DUPLICATE_MESSAGE', 'Please do not repeat the exact same message');
+    }
+
+    if (containsProfanity(params.text)) {
+      throw new GameError('PROFANITY_BLOCKED', 'Please keep chat friendly and respectful');
+    }
+
+    room.lastTypedMessages.set(player.id, params.text);
+    room.lastActivityAt = Date.now();
+
+    const payload: ChatBroadcastPayload = {
+      id: generateOpaqueId(6),
+      kind: 'typed',
+      playerId: player.id,
+      playerName: player.name,
+      avatarId: player.avatarId,
+      avatarColor: player.avatarColor,
+      text: params.text,
       timestamp: Date.now(),
     };
     this.io.to(room.roomCode).emit('chat:message', payload);
@@ -980,6 +1043,7 @@ export class RoomManager {
       totalRounds: room.totalRounds,
       currentRound: room.currentRound,
       practiceMode: room.practiceMode,
+      typedChatEnabled: room.typedChatEnabled,
       hostPlayerId: room.hostPlayerId,
       rajaPlayerId: revealRaja ? room.rajaPlayerId : null,
       policePlayerId: revealPolice ? room.policePlayerId : null,
@@ -1043,7 +1107,9 @@ export class RoomManager {
     const room = this.rooms.get(roomCode);
     if (!room) return;
     this.clearRoomTimers(room);
+    room.lastTypedMessages.clear();
     for (const p of room.players) {
+      this.rateLimiter?.clearPlayerChatWindow(p.id);
       if (p.socketId) {
         this.socketToSession.delete(p.socketId);
       }
