@@ -1,0 +1,72 @@
+services:
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    mem_limit: 128m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    expose:
+      - "3001"
+    mem_limit: 512m
+    cpus: 1.0
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: warn
+      PORT: 3001
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost}
+      TRUST_PROXY: 1
+      REDIS_URL: redis://redis:6379
+      RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-60000}
+      RATE_LIMIT_HTTP_MAX: ${RATE_LIMIT_HTTP_MAX:-120}
+      SOCKET_EVENTS_PER_SEC: ${SOCKET_EVENTS_PER_SEC:-20}
+      MAX_IP_CONNECTIONS: ${MAX_IP_CONNECTIONS:-100}
+      MAX_ROOMS: ${MAX_ROOMS:-2000}
+      ROOM_INACTIVITY_TTL_MS: ${ROOM_INACTIVITY_TTL_MS:-1800000}
+      RECONNECT_GRACE_MS: ${RECONNECT_GRACE_MS:-45000}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  caddy:
+    image: caddy:2.9-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    mem_limit: 128m
+    cpus: 0.5
+    environment:
+      DOMAIN: ${DOMAIN:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:80/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  caddy_data:
+  caddy_config:

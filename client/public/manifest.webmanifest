@@ -1,0 +1,26 @@
+{
+  "name": "Raja Rani Police Chor",
+  "short_name": "Parchi Court",
+  "description": "Real-time multiplayer Indian royal court chit game with secret roles, 30s detective hunt, and live reactions.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#340b15",
+  "theme_color": "#5b1526",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
