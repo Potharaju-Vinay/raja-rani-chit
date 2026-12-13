@@ -57,10 +57,16 @@ test.describe('Raja Rani Chit Multi-Device E2E', () => {
   }, testInfo) => {
     const errors: string[] = [];
     const externalUrls: string[] = [];
+    const audioResponses: Array<{ url: string; status: number }> = [];
 
     page.on('pageerror', (err) => errors.push(err.message));
     page.on('console', (msg) => {
       if (msg.type() === 'error') errors.push(msg.text());
+    });
+    page.on('response', (res) => {
+      if (res.url().includes('/audio/')) {
+        audioResponses.push({ url: res.url(), status: res.status() });
+      }
     });
     page.on('request', (req) => {
       try {
@@ -79,6 +85,12 @@ test.describe('Raja Rani Chit Multi-Device E2E', () => {
     await expect(page.getByTestId('tap-to-start-splash')).toBeVisible();
     await page.getByTestId('tap-to-start-btn').click();
     await expect(page.getByTestId('tap-to-start-splash')).toBeHidden();
+
+    // Verify local MP3 audio assets were served without errors
+    await expect
+      .poll(() => audioResponses.length, { timeout: 5000 })
+      .toBeGreaterThanOrEqual(2);
+    expect(audioResponses.every((r) => r.status === 200 || r.status === 206 || r.status === 304)).toBe(true);
 
     // Verify Mute button works
     const muteBtn = page.getByTestId('mute-audio-btn');
@@ -119,6 +131,9 @@ test.describe('Raja Rani Chit Multi-Device E2E', () => {
     }
 
     await assertNoLayoutIssues(page, 'arena', testInfo.project.name);
+
+    // Ensure Raja stays completely hidden during the hunt until Chor spotlight/result
+    expect(await page.locator('.seat-card.is-raja').count()).toBe(0);
 
     // 4. Play through round & verify Chor spotlight portrait card appears in ROUND_RESULT
     let sawChorSpotlight = false;

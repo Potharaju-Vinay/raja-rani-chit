@@ -13,7 +13,7 @@ A production-quality, server-authoritative real-time multiplayer modernisation o
 
 1. **Tap to Start & Pick Your Character**: Enter the court from the splash screen to start background music, pick from **16 original illustrated avatars** + colour swatches, and create or join a 5–8 player room (or play **Practice vs Bots**).
 2. **Deal the Chits**: Roles are shuffled on the server with `crypto.randomInt`. Every player privately sees only their own folded paper chit (`parchi`) featuring an **illustrated character portrait** with trilingual labels (English, Telugu, Hindi). Tap to unfold or hide it anytime.
-3. **Raja & Police Spotlight**: The **Raja** (`2000 pts`) and **Police** (`500 pts`) reveal themselves to the court. All other roles stay secret.
+3. **Police Spotlight (All Others Hidden)**: Only the **Police** (`500 pts`) reveals themselves to the court. **Raja** and every other player's chit stay completely hidden until the Police makes a guess!
 4. **30-Second Detective Hunt**: Police has **30 seconds** (`GAME_LIMITS.POLICE_GUESS_SECONDS`) to spot and accuse the **Chor**:
    - **Correct guess**: Police gets `500`, Chor gets `0`, everyone else earns their role points.
    - **Wrong guess or timeout**: Police gets `0`, Chor steals `500`, everyone else earns their role points.

@@ -131,7 +131,7 @@ describe('Security & Anti-Cheat Tests', () => {
     expect(badAvatar.error?.code).toBe('VALIDATION_ERROR');
   });
 
-  it('blocks cheating attempts: non-host start, non-police guess, self/Raja guess, double guess', async () => {
+  it('blocks cheating attempts: non-host start, non-police guess, self guess, double guess, and keeps Raja hidden', async () => {
     const url = await bootServer();
     const clients = await Promise.all(Array.from({ length: 5 }, () => connect(url)));
 
@@ -162,10 +162,13 @@ describe('Security & Anti-Cheat Tests', () => {
 
     await waitFor(() => clients[0].states.at(-1)?.phase === 'POLICE_GUESS');
     const state = clients[0].states.at(-1)!;
+    // Raja and all non-Police roles stay completely hidden until the round concludes
+    expect(state.rajaPlayerId).toBeNull();
+    expect(state.players.map((p) => p.revealedRole).filter(Boolean)).toEqual(['POLICE']);
+
     const policeIdx = ids.indexOf(state.policePlayerId!);
-    const rajaIdx = ids.indexOf(state.rajaPlayerId!);
     const nonPoliceIdx = ids.findIndex((_id, idx) => idx !== policeIdx);
-    const validSuspectIdx = ids.findIndex((_id, idx) => idx !== policeIdx && idx !== rajaIdx);
+    const validSuspectIdx = ids.findIndex((_id, idx) => idx !== policeIdx);
 
     // Non-police tries to guess
     const cheatGuess = await emitAck(clients[nonPoliceIdx].socket, 'game:police_guess', {
@@ -184,15 +187,6 @@ describe('Security & Anti-Cheat Tests', () => {
     });
     expect(selfGuess.ok).toBe(false);
     expect(selfGuess.error?.code).toBe('INVALID_TARGET');
-
-    // Police tries to guess revealed Raja
-    const rajaGuess = await emitAck(clients[policeIdx].socket, 'game:police_guess', {
-      roomCode,
-      roundNumber: 1,
-      targetPlayerId: ids[rajaIdx],
-    });
-    expect(rajaGuess.ok).toBe(false);
-    expect(rajaGuess.error?.code).toBe('INVALID_TARGET');
 
     // Police tries stale round number
     const staleGuess = await emitAck(clients[policeIdx].socket, 'game:police_guess', {

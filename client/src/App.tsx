@@ -424,14 +424,12 @@ export function App() {
   const previewDeck = useMemo(() => getRoleDeckForPlayerCount(maxPlayers), [maxPlayers]);
   const eligibleSuspects = useMemo(() => {
     if (!roomState || !isPolice || roomState.phase !== 'POLICE_GUESS') return [];
-    return roomState.players.filter((p) => p.id !== playerId && p.id !== roomState.rajaPlayerId);
+    return roomState.players.filter((p) => p.id !== playerId);
   }, [roomState, isPolice, playerId]);
 
   const scanningTargetId = useMemo(() => {
     if (!roomState || roomState.phase !== 'POLICE_GUESS') return null;
-    const suspects = roomState.players.filter(
-      (p) => p.id !== roomState.policePlayerId && p.id !== roomState.rajaPlayerId
-    );
+    const suspects = roomState.players.filter((p) => p.id !== roomState.policePlayerId);
     if (suspects.length === 0) return null;
     return suspects[scanningIdx % suspects.length].id;
   }, [roomState, scanningIdx]);
@@ -451,8 +449,7 @@ export function App() {
     [reactions, mutedPlayerIds]
   );
 
-  const spotlightActive =
-    roomState?.phase === 'REVEAL_RAJA' || roomState?.phase === 'REVEAL_POLICE';
+  const spotlightActive = roomState?.phase === 'REVEAL_POLICE';
 
   const latestChat = visibleChatMessages.at(-1) ?? null;
 
@@ -1363,7 +1360,7 @@ export function App() {
                     const isScanning =
                       roomState.phase === 'POLICE_GUESS' && scanningTargetId === p.id;
                     const canAccuse =
-                      roomState.phase === 'POLICE_GUESS' && isPolice && !isSelf && !isRaja;
+                      roomState.phase === 'POLICE_GUESS' && isPolice && !isSelf;
                     const isPlayerMuted = mutedPlayerIds.has(p.id);
 
                     const revealedDef = p.revealedRole ? ROLES_CONFIG[p.revealedRole] : null;

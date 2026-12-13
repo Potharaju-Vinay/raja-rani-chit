@@ -742,7 +742,7 @@ export class RoomManager {
 
     room.phaseTimer = setTimeout(() => {
       if (!this.rooms.has(room.roomCode)) return;
-      this.enterRajaReveal(room);
+      this.enterPoliceReveal(room);
     }, timing.shuffleMs);
     room.phaseTimer.unref();
   }
@@ -812,9 +812,7 @@ export class RoomManager {
     const policeId = room.policePlayerId;
     if (!policeId || room.guessSubmittedThisRound || room.phase !== 'POLICE_GUESS') return;
 
-    const candidates = room.players.filter(
-      (p) => p.id !== policeId && p.id !== room.rajaPlayerId
-    );
+    const candidates = room.players.filter((p) => p.id !== policeId);
     if (candidates.length === 0) return;
 
     const timing = this.getTimingMs();
@@ -852,9 +850,6 @@ export class RoomManager {
     }
     if (targetPlayerId === actorPlayerId) {
       throw new GameError('INVALID_TARGET', 'Police cannot accuse themselves');
-    }
-    if (targetPlayerId === room.rajaPlayerId) {
-      throw new GameError('INVALID_TARGET', 'The Raja is already revealed and cannot be the Chor');
     }
     const targetExists = room.players.some((p) => p.id === targetPlayerId);
     if (!targetExists) {
@@ -998,12 +993,7 @@ export class RoomManager {
 
   private buildPublicRoomState(room: RoomInternal): PublicRoomState {
     const revealAll = room.phase === 'ROUND_RESULT' || room.phase === 'GAME_OVER';
-    const revealRaja =
-      revealAll ||
-      room.phase === 'REVEAL_RAJA' ||
-      room.phase === 'REVEAL_POLICE' ||
-      room.phase === 'POLICE_GUESS' ||
-      room.phase === 'SUSPENSE';
+    const revealRaja = revealAll;
     const revealPolice =
       revealAll ||
       room.phase === 'REVEAL_POLICE' ||

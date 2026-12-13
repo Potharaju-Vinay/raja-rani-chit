@@ -16,18 +16,19 @@ export type SfxKey =
   | 'beep';
 
 /**
- * Howler.js audio manager with lazy-loaded compressed MP3 loops, SFX sprite,
- * separate music/effects volume sliders, tab-visibility pause/resume,
- * iOS Safari / Chrome autoplay unlock on first tap, and mobile haptics.
+ * Howler.js audio engine with preloaded SFX sprite & lobby track,
+ * lazy-loaded gameplay/tense/fanfare tracks, synchronous iOS/Chrome Web Audio unlock,
+ * separate music & effects volume sliders, and tab-visibility pause/resume.
  */
 class SoundEngine {
   private unlocked = false;
   private muted = false;
-  private musicVolume = 0.65;
-  private effectsVolume = 0.85;
+  private musicVolume = 0.8;
+  private effectsVolume = 0.95;
   private musicEnabled = true;
   private hapticsEnabled = true;
   private currentMode: MusicMode = 'none';
+  private activePlayingMode: MusicMode = 'none';
   private pausedByVisibility = false;
 
   private lobbyMusic: Howl | null = null;
@@ -37,6 +38,8 @@ class SoundEngine {
   private sfxSprite: Howl | null = null;
 
   constructor() {
+    Howler.autoUnlock = true;
+
     try {
       this.muted = localStorage.getItem('rrpc_muted') === '1';
       const mv = Number(localStorage.getItem('rrpc_music_vol'));
@@ -53,7 +56,11 @@ class SoundEngine {
 
     Howler.mute(this.muted);
 
-    if (typeof document !== 'undefined') {
+    if (typeof window !== 'undefined') {
+      // Preload lobby music + SFX sprite quietly so first tap starts audio with zero delay
+      this.ensureSfxSprite();
+      this.getMusicHowl('lobby');
+
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
           this.pausedByVisibility = true;
@@ -69,7 +76,7 @@ class SoundEngine {
   }
 
   private ensureSfxSprite(): Howl | null {
-    if (typeof window === 'undefined' || !this.unlocked) return null;
+    if (typeof window === 'undefined') return null;
     if (!this.sfxSprite) {
       this.sfxSprite = new Howl({
         src: ['/audio/sfx-sprite.mp3'],
@@ -100,6 +107,7 @@ class SoundEngine {
         this.lobbyMusic = new Howl({
           src: ['/audio/music-lobby.mp3'],
           loop: true,
+          preload: true,
           volume: this.musicVolume,
         });
       }
@@ -110,6 +118,7 @@ class SoundEngine {
         this.gameplayMusic = new Howl({
           src: ['/audio/music-gameplay.mp3'],
           loop: true,
+          preload: true,
           volume: this.musicVolume,
         });
       }
@@ -119,24 +128,36 @@ class SoundEngine {
       this.tenseMusic = new Howl({
         src: ['/audio/music-tense.mp3'],
         loop: true,
-        volume: Math.min(1, this.musicVolume * 1.1),
+        preload: true,
+        volume: Math.min(1, this.musicVolume),
       });
     }
     return this.tenseMusic;
   }
 
   public unlockOnUserGesture(): void {
-    if (this.unlocked) return;
-    this.unlocked = true;
+    this.ensureSfxSprite();
     try {
-      if (Howler.ctx && Howler.ctx.state === 'suspended') {
-        void Howler.ctx.resume().catch(() => {});
+      const ctx = Howler.ctx;
+      if (ctx) {
+        if (ctx.state === 'suspended') {
+          void ctx.resume().catch(() => {});
+        }
+        // Play a 1-sample silent buffer synchronously to satisfy strict iOS Safari gesture unlock
+        const buf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start(0);
       }
     } catch {
       // ignore
     }
-    this.ensureSfxSprite();
-    if (this.currentMode !== 'none' && !this.muted && this.musicEnabled) {
+
+    const wasUnlocked = this.unlocked;
+    this.unlocked = true;
+
+    if (!wasUnlocked && this.currentMode !== 'none' && !this.muted && this.musicEnabled) {
       this.playMusicMode(this.currentMode);
     }
   }
@@ -189,7 +210,7 @@ class SoundEngine {
     }
     this.lobbyMusic?.volume(this.musicVolume);
     this.gameplayMusic?.volume(this.musicVolume);
-    this.tenseMusic?.volume(Math.min(1, this.musicVolume * 1.1));
+    this.tenseMusic?.volume(this.musicVolume);
   }
 
   public setEffectsVolume(vol: number): void {
@@ -228,12 +249,12 @@ class SoundEngine {
   }
 
   public setMusicMode(mode: MusicMode): void {
-    if (this.currentMode === mode) return;
     this.currentMode = mode;
     if (!this.unlocked || this.muted || !this.musicEnabled || this.pausedByVisibility) {
       if (mode === 'none') this.stopAllMusic();
       return;
     }
+    if (this.activePlayingMode === mode) return;
     this.playMusicMode(mode);
   }
 
@@ -241,11 +262,30 @@ class SoundEngine {
     this.stopAllMusic();
     if (mode === 'none') return;
     const track = this.getMusicHowl(mode);
-    track.volume(mode === 'tense' ? Math.min(1, this.musicVolume * 1.1) : this.musicVolume);
-    track.play();
+    track.volume(this.musicVolume);
+    this.activePlayingMode = mode;
+
+    const startTrack = () => {
+      if (
+        this.currentMode === mode &&
+        !this.muted &&
+        this.musicEnabled &&
+        !this.pausedByVisibility &&
+        !track.playing()
+      ) {
+        track.play();
+      }
+    };
+
+    if (track.state() === 'loaded') {
+      startTrack();
+    } else {
+      track.once('load', startTrack);
+    }
   }
 
   private stopAllMusic(): void {
+    this.activePlayingMode = 'none';
     this.lobbyMusic?.stop();
     this.gameplayMusic?.stop();
     this.tenseMusic?.stop();
@@ -260,11 +300,35 @@ class SoundEngine {
     }
   }
 
+  private playWebAudioFallback(freq = 640, dur = 0.08): void {
+    try {
+      const ctx = Howler.ctx;
+      if (!ctx || this.muted || this.effectsVolume <= 0.01) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(0.18 * this.effectsVolume, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + dur + 0.01);
+    } catch {
+      // ignore
+    }
+  }
+
   private playSfx(key: SfxKey): void {
     if (this.muted || this.effectsVolume <= 0.01 || !this.unlocked) return;
     const sprite = this.ensureSfxSprite();
-    sprite?.volume(this.effectsVolume);
-    sprite?.play(key);
+    if (!sprite) return;
+    sprite.volume(this.effectsVolume);
+    if (sprite.state() === 'loaded') {
+      sprite.play(key);
+    } else {
+      this.playWebAudioFallback(key === 'beep' ? 880 : 620, 0.08);
+    }
   }
 
   public playButtonTap(): void {
@@ -331,11 +395,19 @@ class SoundEngine {
     if (!this.fanfareSfx) {
       this.fanfareSfx = new Howl({
         src: ['/audio/sfx-fanfare.mp3'],
+        preload: true,
         volume: this.effectsVolume,
       });
     }
-    this.fanfareSfx.volume(this.effectsVolume);
-    this.fanfareSfx.play();
+    const fanfare = this.fanfareSfx;
+    fanfare.volume(this.effectsVolume);
+    if (fanfare.state() === 'loaded') {
+      fanfare.play();
+    } else {
+      fanfare.once('load', () => {
+        if (!this.muted) fanfare.play();
+      });
+    }
     this.vibrate([60, 40, 60, 40, 120]);
   }
 }

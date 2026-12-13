@@ -225,7 +225,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
     unmutePlayer: 'Unmute player',
     howToPlay: 'Court Rules',
     rulesSummary:
-      'Every round, folded paper chits are shuffled and dealt secretly. Raja & Police reveal themselves under the spotlight. Police gets 30 seconds to catch the Chor (+500 pts). If Police misses or time runs out, the Chor steals the 500 pts!',
+      'Every round, folded paper chits are shuffled and dealt secretly. Only the Police reveals themselves under the spotlight—even Raja stays hidden! Police gets 30 seconds to catch the Chor (+500 pts). If Police misses or time runs out, the Chor steals the 500 pts!',
     guideSteps: [
       {
         icon: '📜',
@@ -233,9 +233,9 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
         desc: 'Each round, chits are shuffled and dealt privately. Tap your chit to peek at your role—never show others!',
       },
       {
-        icon: '👑',
-        title: '2. Raja & Police Reveal',
-        desc: 'The Raja (2000 pts) and Police (500 pts) step into the spotlight. Everyone else stays hidden.',
+        icon: '🚨',
+        title: '2. Only Police Reveals',
+        desc: 'Only the Police (500 pts) steps into the spotlight. Raja and every other chit stay completely hidden!',
       },
       {
         icon: '🕵️',
@@ -370,7 +370,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
     unmutePlayer: 'అన్‌మ్యూట్ చేయండి',
     howToPlay: 'ఆట నియమాలు',
     rulesSummary:
-      'ప్రతి రౌండ్‌లో చీటీలు రహస్యంగా పంచబడతాయి. రాజా మరియు పోలీసు బయటపడతారు. పోలీసు 30 సెకన్లలో దొంగను పట్టుకుంటే 500 పాయింట్లు, తప్పితే ఆ 500 దొంగకు వస్తాయి!',
+      'ప్రతి రౌండ్‌లో చీటీలు రహస్యంగా పంచబడతాయి. కేవలం పోలీసు మాత్రమే బయటపడతారు—రాజాతో సహా మిగతా అందరి చీటీలు రహస్యంగా ఉంటాయి! పోలీసు 30 సెకన్లలో దొంగను పట్టుకుంటే 500 పాయింట్లు, తప్పితే ఆ 500 దొంగకు వస్తాయి!',
     guideSteps: [
       {
         icon: '📜',
@@ -378,9 +378,9 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
         desc: 'ప్రతి రౌండ్‌లో చీటీలు పంచబడతాయి. మీ చీటీని నొక్కి మీ పాత్రను చూడండి—ఇతరులకు చూపించకండి!',
       },
       {
-        icon: '👑',
-        title: '2. రాజా & పోలీసు ప్రకటన',
-        desc: 'రాజా (2000 పాయింట్లు) మరియు పోలీసు (500 పాయింట్లు) అందరికీ కనిపిస్తారు. మిగతా వారు రహస్యంగా ఉంటారు.',
+        icon: '🚨',
+        title: '2. పోలీసు మాత్రమే ప్రకటన',
+        desc: 'కేవలం పోలీసు (500 పాయింట్లు) మాత్రమే అందరికీ కనిపిస్తారు. రాజా సహా మిగతా అందరి చీటీలు దాగి ఉంటాయి!',
       },
       {
         icon: '🕵️',
@@ -515,7 +515,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
     unmutePlayer: 'अनम्यूट करें',
     howToPlay: 'खेल के नियम',
     rulesSummary:
-      'हर राउंड में पर्चियाँ गुप्त रूप से बाँटी जाती हैं। राजा और पुलिस सामने आते हैं। पुलिस के पास चोर पकड़ने के लिए 30 सेकंड होते हैं (+500 अंक), वरना चोर 500 अंक ले जाता है!',
+      'हर राउंड में पर्चियाँ गुप्त रूप से बाँटी जाती हैं। सिर्फ पुलिस सबके सामने आती है—राजा समेत बाकी सभी पर्चियाँ छुपी रहती हैं! पुलिस के पास चोर पकड़ने के लिए 30 सेकंड होते हैं (+500 अंक), वरना चोर 500 अंक ले जाता है!',
     guideSteps: [
       {
         icon: '📜',
@@ -523,9 +523,9 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationPack> = {
         desc: 'हर राउंड में पर्चियाँ बाँटी जाती हैं। अपनी पर्ची टैप करके रोल देखें—दूसरों से छिपाकर रखें!',
       },
       {
-        icon: '👑',
-        title: '2. राजा और पुलिस प्रकट होते हैं',
-        desc: 'राजा (2000 अंक) और पुलिस (500 अंक) सबके सामने आते हैं। बाकी सभी खिलाड़ी गुप्त रहते हैं।',
+        icon: '🚨',
+        title: '2. सिर्फ पुलिस प्रकट होती है',
+        desc: 'केवल पुलिस (500 अंक) सबके सामने आती है। राजा और बाकी सभी खिलाड़ियों की पर्चियाँ पूरी तरह गुप्त रहती हैं!',
       },
       {
         icon: '🕵️',

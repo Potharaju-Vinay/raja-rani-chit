@@ -128,11 +128,12 @@ describe('Socket.IO Full Game Integration Tests', () => {
         expect(c.chits.filter((ch) => ch.roundNumber === round)).toHaveLength(1);
       }
 
-      // Verify NO secret roles leaked in public state
+      // Verify NO secret roles (including Raja) leaked in public state before round result
+      expect(stateAtGuess.rajaPlayerId).toBeNull();
       const revealedRoles = stateAtGuess.players
         .map((p) => p.revealedRole)
         .filter(Boolean);
-      expect(revealedRoles.sort()).toEqual(['POLICE', 'RAJA']);
+      expect(revealedRoles).toEqual(['POLICE']);
 
       const policeIdx = clients.findIndex(
         (c) => c.chits.at(-1)?.roleId === 'POLICE' && playerIds[clients.indexOf(c)] === stateAtGuess.policePlayerId
@@ -142,10 +143,7 @@ describe('Socket.IO Full Game Integration Tests', () => {
       // Find actual Chor from private chits to test Police catch in round 1 & miss in round 2
       const chorIdx = clients.findIndex((c) => c.chits.at(-1)?.roleId === 'CHOR');
       const otherSuspectIdx = clients.findIndex(
-        (_c, idx) =>
-          idx !== policeIdx &&
-          idx !== chorIdx &&
-          playerIds[idx] !== stateAtGuess.rajaPlayerId
+        (_c, idx) => idx !== policeIdx && idx !== chorIdx
       );
 
       const targetId = round === 1 ? playerIds[chorIdx] : playerIds[otherSuspectIdx];
@@ -244,9 +242,7 @@ describe('Socket.IO Full Game Integration Tests', () => {
       () => {
         const latest = solo.states.at(-1);
         if (latest?.phase === 'POLICE_GUESS' && latest.policePlayerId === createRes.data!.playerId) {
-          const suspect = latest.players.find(
-            (p) => p.id !== latest.policePlayerId && p.id !== latest.rajaPlayerId
-          );
+          const suspect = latest.players.find((p) => p.id !== latest.policePlayerId);
           if (suspect) {
             void emitAck(solo.socket, 'game:police_guess', {
               roomCode,
@@ -370,15 +366,14 @@ describe('Socket.IO Full Game Integration Tests', () => {
       }
       rm.startGame('s_host', created.roomCode);
 
-      // Advance past SHUFFLING (2200) + REVEAL_RAJA (1100) + REVEAL_POLICE (1300)
+      // Advance past SHUFFLING (2200) + REVEAL_POLICE (1300) — Raja stays hidden
       vi.advanceTimersByTime(
-        GAME_LIMITS.SHUFFLE_DURATION_MS +
-          GAME_LIMITS.RAJA_REVEAL_DELAY_MS +
-          GAME_LIMITS.POLICE_REVEAL_DELAY_MS
+        GAME_LIMITS.SHUFFLE_DURATION_MS + GAME_LIMITS.POLICE_REVEAL_DELAY_MS
       );
 
       const stateAtGuess = rm.getPublicState(created.roomCode)!;
       expect(stateAtGuess.phase).toBe('POLICE_GUESS');
+      expect(stateAtGuess.rajaPlayerId).toBeNull();
       expect(stateAtGuess.guessDurationSeconds).toBe(30);
 
       // Still POLICE_GUESS at 29 seconds
